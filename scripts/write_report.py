@@ -74,10 +74,13 @@ def render_summary_table(records: list[dict]) -> list[str]:
     }
     backend_order = {
         "minisolver": 0,
-        "acados": 1,
-        "casadi": 2,
+        "minisolver_native": 1,
+        "minisolver_speed": 2,
+        "acados": 3,
+        "acados_tuned": 4,
+        "casadi": 5,
     }
-    visible_backends = {"minisolver", "acados", "casadi"}
+    visible_backends = {"minisolver", "minisolver_native", "minisolver_speed", "acados", "acados_tuned", "casadi"}
     ordered_records = sorted(
         [
             record
@@ -117,10 +120,12 @@ def render_case_notes() -> list[str]:
         "",
         "- This official-case report is compatibility/reference evidence. Use `results/asset_benchmark_report.md` for the current same-condition, end-to-end solver ranking.",
         "- `acados` is benchmarked through official Python export plus compiled C runtime. Python codegen is not included in runtime timings.",
-        "- `MiniSolver` is benchmarked as a native in-process C++ target, not through an adapter layer.",
+        "- Backend labels come from raw result directories. `acados_tuned`, `minisolver_native`, and `minisolver_speed` are supported when corresponding official-case raw rows exist; use `results/asset_benchmark_report.md` for the current same-asset comparison.",
+        "- `acados_tuned` uses HPIPM `SPEED` mode with partial-condensing horizon `floor(N/2)` for generated official-case solvers.",
+        "- `minisolver` is benchmarked as a native in-process C++ target, not through an adapter layer. `minisolver_native` is the same target built with `NMPC_BENCH_MINISOLVER_NATIVE_ARCH=ON`.",
         "- `CasADi` is benchmarked through a pre-built `nlpsol('sqpmethod')` graph with `qrqp` as the QP backend. Model construction is excluded from the per-step timings; the timed region is the repeated SQP solve call in the closed loop.",
-        "- `pendulum_on_cart` keeps the official RTI-style single-iteration setup. `quadrotor_nav` remains an RTI-style official closed-loop baseline. `race_cars` uses a quality-first MiniSolver `ACCEPTABLE_NMPC` multi-iteration profile with `tol_con=tol_dual=1e-4` and rollout globalization; acados keeps the official `SQP_RTI` setup.",
-        "- `chain_mass` uses full SQP-style solves on both sides, matching the official acados setup.",
+        "- `pendulum_on_cart`, `quadrotor_nav`, and `race_cars` keep the acados `SQP_RTI` profile. `race_cars` uses a quality-first MiniSolver `ACCEPTABLE_NMPC` multi-iteration profile with `tol_con=tol_dual=1e-4` and rollout globalization.",
+        "- `chain_mass` uses full SQP-style solves on both sides.",
         "- `race_cars` and `quadrotor_nav` contain piecewise track functions. MiniSolver runs them through generated C++ models with dcol-style model-update callbacks. `race_cars` refreshes a local ppoly segment window so RK substeps evaluate the track at their current state; `quadrotor_nav` refreshes smooth local spline jets.",
         "- `race_cars` and `quadrotor_nav` are official closed-loop cases with solver-dependent early termination. `steps` therefore measure executed closed-loop steps, not a fixed common horizon count.",
         "",

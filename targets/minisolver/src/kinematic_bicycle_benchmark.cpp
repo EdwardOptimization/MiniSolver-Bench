@@ -23,6 +23,17 @@ constexpr double kVMax = 12.0;
 constexpr double kDefaultDeltaMax = 0.50;
 constexpr double kDeltaRateMax = 6.0;
 
+enum class SolverProfile {
+    Default,
+    Speed,
+};
+
+SolverProfile parse_solver_profile(const std::string& value) {
+    if (value == "default") return SolverProfile::Default;
+    if (value == "speed") return SolverProfile::Speed;
+    throw std::runtime_error("unknown solver profile: " + value);
+}
+
 template <typename Model, int MAX_N>
 void shift_primal_guess(MiniSolver<Model, MAX_N>& solver) {
     const int N = solver.get_horizon();
@@ -108,7 +119,7 @@ double current_step_constraint_violation(const DrivingState& current,
     });
 }
 
-SolverConfig make_config() {
+SolverConfig make_config(SolverProfile profile) {
     SolverConfig config;
     config.print_level = PrintLevel::NONE;
     config.integrator = IntegratorType::RUNGE_KUTTA_4;
@@ -121,6 +132,10 @@ SolverConfig make_config() {
     config.tol_con = 1e-4;
     config.tol_dual = 1e-4;
     config.backend = Backend::CPU_SERIAL;
+    if (profile == SolverProfile::Speed) {
+        config.line_search_type = LineSearchType::NONE;
+        config.termination_profile = TerminationProfile::ACCEPTABLE_NMPC;
+    }
     return config;
 }
 
@@ -133,6 +148,7 @@ struct Args {
     double target_speed = 2.5;
     double wheelbase = kDefaultWheelbase;
     double delta_max = kDefaultDeltaMax;
+    SolverProfile solver_profile = SolverProfile::Default;
 };
 
 Args parse_args(int argc, char** argv) {
@@ -151,6 +167,7 @@ Args parse_args(int argc, char** argv) {
         else if (key == "--target-speed") args.target_speed = std::stod(need("--target-speed"));
         else if (key == "--wheelbase") args.wheelbase = std::stod(need("--wheelbase"));
         else if (key == "--delta-max") args.delta_max = std::stod(need("--delta-max"));
+        else if (key == "--solver-profile") args.solver_profile = parse_solver_profile(need("--solver-profile"));
         else throw std::runtime_error("unknown argument: " + key);
     }
     if (args.asset_path.empty() || args.output_path.empty()) {
@@ -237,7 +254,7 @@ int main(int argc, char** argv) {
         const auto asset = nmpc_bench::load_driving_track(args.asset_path);
         const size_t stride_hint = std::max<size_t>(1, static_cast<size_t>(std::llround(args.target_speed * args.dt / std::max(asset.avg_ds, 1e-6))));
 
-        MiniSolver<KinematicBicycleTrackModel, kMaxHorizon> solver(args.horizon, Backend::CPU_SERIAL, make_config());
+        MiniSolver<KinematicBicycleTrackModel, kMaxHorizon> solver(args.horizon, Backend::CPU_SERIAL, make_config(args.solver_profile));
         solver.set_dt(args.dt);
         solver.set_global_parameter("wheelbase", args.wheelbase);
         solver.set_global_parameter("delta_max", args.delta_max);

@@ -34,6 +34,7 @@ if(EXISTS "${DEFAULT_MINISOLVER_SOURCE_DIR}/CMakeLists.txt")
 else()
     set(MINISOLVER_SOURCE_DIR "" CACHE PATH "Path to a MiniSolver checkout")
 endif()
+option(NMPC_BENCH_MINISOLVER_NATIVE_ARCH "Compile MiniSolver benchmark targets with -march=native" OFF)
 
 if(MINISOLVER_SOURCE_DIR)
     if(NOT EXISTS "${MINISOLVER_SOURCE_DIR}/CMakeLists.txt")
@@ -131,6 +132,24 @@ if(MINISOLVER_SOURCE_DIR)
         "${NMPC_BENCH_REAL_MODELS_DIR}"
     )
     target_link_libraries(minisolver_real_scenarios PRIVATE minisolver_lib)
+
+    if(NMPC_BENCH_MINISOLVER_NATIVE_ARCH)
+        if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+            foreach(target_name
+                minisolver_official_case_benchmark
+                minisolver_asset_benchmark
+                minisolver_kinematic_bicycle_benchmark
+                minisolver_double_integrator_3d_benchmark
+                minisolver_real_scenarios
+            )
+                if(TARGET ${target_name})
+                    target_compile_options(${target_name} PRIVATE -march=native)
+                endif()
+            endforeach()
+        else()
+            message(WARNING "NMPC_BENCH_MINISOLVER_NATIVE_ARCH is enabled, but compiler ${CMAKE_CXX_COMPILER_ID} is not handled")
+        endif()
+    endif()
 endif()
 
 if(CASADI_ROOT)

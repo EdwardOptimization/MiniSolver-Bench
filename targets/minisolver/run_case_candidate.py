@@ -30,6 +30,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--binary", type=Path, default=None)
     parser.add_argument("--steps", type=int, default=None)
     parser.add_argument("--output", type=Path, default=None)
+    parser.add_argument("--native-arch", action="store_true", help="Compile MiniSolver benchmark targets with -march=native.")
+    parser.add_argument("--solver-profile", choices=["default", "speed"], default="default")
     return parser.parse_args()
 
 
@@ -41,7 +43,20 @@ def run_command(cmd: list[str]) -> None:
 from candidate_specs import load_candidate
 
 
-def ensure_binary(binary: Path | None, build_dir: Path, minisolver_source_dir: Path, candidate: dict) -> Path:
+def minisolver_backend_name(native_arch: bool, solver_profile: str) -> str:
+    if solver_profile == "speed":
+        return "minisolver_speed"
+    return "minisolver_native" if native_arch else "minisolver"
+
+
+def ensure_binary(
+    binary: Path | None,
+    build_dir: Path,
+    minisolver_source_dir: Path,
+    candidate: dict,
+    *,
+    native_arch: bool,
+) -> Path:
     if binary is not None:
         return binary if binary.is_absolute() else ROOT / binary
 
@@ -68,6 +83,8 @@ def ensure_binary(binary: Path | None, build_dir: Path, minisolver_source_dir: P
         "-DMINISOLVER_FETCH_DEPS=OFF",
         "-DCMAKE_BUILD_TYPE=Release",
     ]
+    if native_arch:
+        configure_cmd.append("-DNMPC_BENCH_MINISOLVER_NATIVE_ARCH=ON")
     build_cmd = [
         "cmake",
         "--build",
@@ -94,13 +111,24 @@ def main() -> int:
     args = parse_args()
     candidate = load_candidate(args.candidate)
     candidate_name = candidate["name"]
-    build_dir = args.build_dir or (ROOT / ".build" / "minisolver_assets" / candidate_name)
-    output = args.output or (ROOT / "results" / "raw" / "minisolver" / f"{candidate_name}.csv")
+    effective_native_arch = args.native_arch or args.solver_profile == "speed"
+    backend_name = minisolver_backend_name(effective_native_arch, args.solver_profile)
+    build_kind = f"{backend_name}_assets"
+    build_dir = args.build_dir or (ROOT / ".build" / build_kind / candidate_name)
+    output = args.output or (ROOT / "results" / "raw" / backend_name / f"{candidate_name}.csv")
     output.parent.mkdir(parents=True, exist_ok=True)
 
-    binary = ensure_binary(args.binary, build_dir, args.minisolver_source_dir, candidate)
+    binary = ensure_binary(
+        args.binary,
+        build_dir,
+        args.minisolver_source_dir,
+        candidate,
+        native_arch=effective_native_arch,
+    )
     asset_path = ROOT / candidate["asset"]
     cmd = [str(binary), "--asset", str(asset_path), "--output", str(output), "--dt", str(candidate["dt"]), "--horizon", str(candidate["horizon"]), "--steps", str(args.steps if args.steps is not None else candidate["closed_loop_steps"])]
+    if args.solver_profile != "default":
+        cmd += ["--solver-profile", args.solver_profile]
     if "target_speed_mps" in candidate:
         cmd += ["--target-speed", str(candidate["target_speed_mps"])]
     vehicle = candidate.get("vehicle", {})

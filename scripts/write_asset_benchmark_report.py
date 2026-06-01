@@ -9,7 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 SUMMARY_JSON = ROOT / "results" / "summary.json"
 CASE_CANDIDATE_DIR = ROOT / "case_candidates"
 REPORT_MD = ROOT / "results" / "asset_benchmark_report.md"
-BACKEND_ORDER = ("minisolver", "acados", "acados_sqp", "casadi", "clarabel", "altro")
+BACKEND_ORDER = (
+    "minisolver",
+    "minisolver_native",
+    "minisolver_speed",
+    "acados",
+    "acados_tuned",
+    "acados_sqp",
+    "casadi",
+    "clarabel",
+    "altro",
+)
 
 
 def load_records() -> list[dict]:
@@ -43,7 +53,7 @@ def supported_backends(spec: dict) -> tuple[str, ...]:
     if model_family == "double_integrator_3d_tracking":
         return BACKEND_ORDER
     if model_family == "kinematic_bicycle_track_following":
-        return ("minisolver", "acados", "acados_sqp", "casadi")
+        return ("minisolver", "minisolver_native", "minisolver_speed", "acados", "acados_tuned", "acados_sqp", "casadi")
     raise ValueError(f"unsupported model_family in candidate spec: {model_family}")
 
 
@@ -190,9 +200,12 @@ def main() -> int:
         "- `comparable` means that backend supports the candidate and produced the candidate's requested closed-loop step count. It does not by itself certify an equivalent full-solve optimality budget.",
         "- `missing` means the backend should be comparable for that candidate but no raw result is present in `results/raw/`.",
         "- `unsupported` means the backend does not implement that model family in this harness and is excluded from ranking for that case.",
-        "- `MiniSolver` uses generated models plus native C++ closed-loop runners with `tol_con=tol_dual=1e-4` for asset candidates.",
-        "- `acados` uses Python export/codegen plus compiled C closed-loop runners; export time is excluded. `acados` rows use `SQP_RTI`, so treat them as RTI closed-loop baselines and do not mix them into strict full-solve rankings when their quality metrics diverge.",
-        "- `acados_sqp` uses the same acados asset models with `nlp_solver_type=SQP`, `tol=qp_tol=1e-4`, and `nlp_solver_max_iter=60`; use these rows for the stricter MiniSolver-vs-acados full-solve comparison when their quality metrics pass the same gate.",
+        "- `minisolver` uses generated models plus native C++ closed-loop runners with `tol_con=tol_dual=1e-4` for asset candidates, compiled with the repository's default release flags.",
+        "- `minisolver_native` is the same MiniSolver benchmark compiled with `NMPC_BENCH_MINISOLVER_NATIVE_ARCH=ON`, which adds `-march=native` on GCC/Clang.",
+        "- `minisolver_speed` is the real-time speed row: native build, `TerminationProfile::ACCEPTABLE_NMPC`, and `LineSearchType::NONE`; SOC remains disabled as in the default asset runner.",
+        "- `acados` uses Python export/codegen plus compiled C closed-loop runners; export time is excluded. This row is the retained pre-tuning RTI baseline in `results/raw/acados/`.",
+        "- `acados_tuned` is the optimized RTI row: `SQP_RTI`, HPIPM `SPEED`, and partial-condensing horizon `floor(N/10)`. Treat it as a tuned real-time closed-loop baseline and do not mix it into strict full-solve rankings when quality metrics diverge.",
+        "- `acados_sqp` uses the same acados asset models with `nlp_solver_type=SQP`, HPIPM `SPEED`, `tol=qp_tol=1e-4`, and `nlp_solver_max_iter=60`; driving SQP cases keep `qp_solver_cond_N=N` to satisfy acados warm-start-from-NLP requirements. Use these rows for the stricter MiniSolver-vs-acados full-solve comparison when their quality metrics pass the same gate.",
         "- `CasADi` uses native C++ runners with a pre-built `nlpsol('sqpmethod')` graph.",
         "- `ALTRO` uses ALTRO's C++ API and is currently limited to the convex robotics reference-tracking cases.",
         "- `max_constraint_violation` is the current closed-loop step violation, not the maximum predicted violation over the full horizon.",
@@ -206,7 +219,7 @@ def main() -> int:
         "",
         "## Files",
         "",
-        "- Raw CSVs: `results/raw/minisolver/`, `results/raw/acados/`, `results/raw/acados_sqp/`, `results/raw/casadi/`, `results/raw/clarabel/`, `results/raw/altro/`",
+        "- Raw CSVs: `results/raw/minisolver/`, `results/raw/minisolver_native/`, `results/raw/minisolver_speed/`, `results/raw/acados/`, `results/raw/acados_tuned/`, `results/raw/acados_sqp/`, `results/raw/casadi/`, `results/raw/clarabel/`, `results/raw/altro/`",
         "- Aggregate CSV: `results/summary.csv`",
         "- Aggregate JSON: `results/summary.json`",
     ]

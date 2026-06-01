@@ -26,6 +26,10 @@ python3 run_case_candidate.py \
   --minisolver-source-dir /path/to/MiniSolver
 ```
 
+Use `--native-arch` to reproduce the `minisolver_native` rows. Use
+`--solver-profile speed` for the `minisolver_speed` rows; that profile uses a
+native build plus `ACCEPTABLE_NMPC` and no filter/merit backtracking.
+
 ## Race Cars Tuning
 
 The checked-in `race_cars` default is a quality-first multi-iteration MiniSolver

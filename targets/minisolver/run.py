@@ -43,6 +43,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--binary", type=Path, default=None)
     parser.add_argument("--steps", type=int, default=None)
     parser.add_argument("--output", type=Path, default=None)
+    parser.add_argument("--native-arch", action="store_true", help="Compile MiniSolver benchmark targets with -march=native.")
     parser.add_argument("--refresh-assets", action="store_true", help="Re-export official acados case assets before building.")
     return parser.parse_args()
 
@@ -290,6 +291,8 @@ def ensure_binary(
     binary: Path | None,
     build_dir: Path,
     minisolver_source_dir: Path,
+    *,
+    native_arch: bool,
 ) -> Path:
     if binary is not None:
         return binary if binary.is_absolute() else ROOT / binary
@@ -315,6 +318,8 @@ def ensure_binary(
         "-DMINISOLVER_FETCH_DEPS=OFF",
         "-DCMAKE_BUILD_TYPE=Release",
     ]
+    if native_arch:
+        configure_cmd.append("-DNMPC_BENCH_MINISOLVER_NATIVE_ARCH=ON")
     build_cmd = [
         "cmake",
         "--build",
@@ -332,14 +337,14 @@ def failure_record_path(output: Path) -> Path:
     return output.with_suffix(".failure.json")
 
 
-def write_failure_record(output: Path, case_name: str, stage: str, error: str) -> None:
+def write_failure_record(output: Path, backend_name: str, case_name: str, stage: str, error: str) -> None:
     try:
         output_label = str(output.relative_to(ROOT))
     except ValueError:
         output_label = str(output)
     record = {
-        "backend": "minisolver",
-        "backend_family": "minisolver",
+        "backend": backend_name,
+        "backend_family": backend_name,
         "case_name": case_name,
         "file": output_label,
         "steps": 0,
@@ -357,8 +362,10 @@ def main() -> int:
     metadata_by_case = load_official_case_metadata(args.acados_repo, args.case if args.refresh_assets else None)
     write_official_case_header(metadata_by_case)
 
-    build_dir = args.build_dir or (ROOT / ".build" / "minisolver" / args.case)
-    output = args.output or (ROOT / "results" / "raw" / "minisolver" / f"{args.case}.csv")
+    backend_name = "minisolver_native" if args.native_arch else "minisolver"
+    build_kind = "minisolver_native" if args.native_arch else "minisolver"
+    build_dir = args.build_dir or (ROOT / ".build" / build_kind / args.case)
+    output = args.output or (ROOT / "results" / "raw" / backend_name / f"{args.case}.csv")
     output.parent.mkdir(parents=True, exist_ok=True)
     failure_path = failure_record_path(output)
 
@@ -369,16 +376,17 @@ def main() -> int:
             args.binary,
             build_dir,
             args.minisolver_source_dir,
+            native_arch=args.native_arch,
         )
     except FileNotFoundError as exc:
-        write_failure_record(output, args.case, "build", str(exc))
+        write_failure_record(output, backend_name, args.case, "build", str(exc))
         return 1
     except subprocess.CalledProcessError as exc:
-        write_failure_record(output, args.case, "build", str(exc))
+        write_failure_record(output, backend_name, args.case, "build", str(exc))
         return int(exc.returncode or 1)
 
     if not binary.exists():
-        write_failure_record(output, args.case, "build", f"binary not found: {binary}")
+        write_failure_record(output, backend_name, args.case, "build", f"binary not found: {binary}")
         raise SystemExit(f"MiniSolver benchmark binary not found: {binary}")
 
     if failure_path.exists():

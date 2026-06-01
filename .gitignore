@@ -10,8 +10,14 @@ results/raw/**
 !results/raw/.gitkeep
 !results/raw/acados/
 !results/raw/acados/.gitkeep
+!results/raw/acados_tuned/
+!results/raw/acados_tuned/.gitkeep
 !results/raw/minisolver/
 !results/raw/minisolver/.gitkeep
+!results/raw/minisolver_native/
+!results/raw/minisolver_native/.gitkeep
+!results/raw/minisolver_speed/
+!results/raw/minisolver_speed/.gitkeep
 !results/raw/altro/
 !results/raw/altro/.gitkeep
 !results/raw/ipopt/

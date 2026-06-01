@@ -12,11 +12,11 @@ The asset candidates do not rely on Python MiniModel piecewise modeling. Robotic
 
 | Case | Domain | Model Family | dt | Horizon | Requested Steps | Comparable Backends | Contract Status |
 |---|---|---|---:|---:|---:|---|---|
-| `data_driven_mpc_lemniscate_tracking` | `robotics` | `double_integrator_3d_tracking` | 0.04 | 25 | 500 | `minisolver`, `acados`, `acados_sqp`, `casadi`, `clarabel`, `altro` | complete |
-| `data_driven_mpc_loop_tracking` | `robotics` | `double_integrator_3d_tracking` | 0.04 | 25 | 500 | `minisolver`, `acados`, `acados_sqp`, `casadi`, `clarabel`, `altro` | complete |
-| `nonlinear_mpcc_fssim_following` | `autonomous_driving` | `kinematic_bicycle_track_following` | 0.05 | 60 | 1200 | `minisolver`, `acados`, `acados_sqp`, `casadi` | complete |
-| `nonlinear_mpcc_porto_following` | `autonomous_driving` | `kinematic_bicycle_track_following` | 0.05 | 50 | 600 | `minisolver`, `acados`, `acados_sqp`, `casadi` | complete |
-| `mpcc_track_following` | `autonomous_driving` | `kinematic_bicycle_track_following` | 0.05 | 40 | 400 | `minisolver`, `acados`, `acados_sqp`, `casadi` | complete |
+| `data_driven_mpc_lemniscate_tracking` | `robotics` | `double_integrator_3d_tracking` | 0.04 | 25 | 500 | `minisolver`, `minisolver_native`, `minisolver_speed`, `acados`, `acados_tuned`, `acados_sqp`, `casadi`, `clarabel`, `altro` | complete |
+| `data_driven_mpc_loop_tracking` | `robotics` | `double_integrator_3d_tracking` | 0.04 | 25 | 500 | `minisolver`, `minisolver_native`, `minisolver_speed`, `acados`, `acados_tuned`, `acados_sqp`, `casadi`, `clarabel`, `altro` | complete |
+| `nonlinear_mpcc_fssim_following` | `autonomous_driving` | `kinematic_bicycle_track_following` | 0.05 | 60 | 1200 | `minisolver`, `minisolver_native`, `minisolver_speed`, `acados`, `acados_tuned`, `acados_sqp`, `casadi` | complete |
+| `nonlinear_mpcc_porto_following` | `autonomous_driving` | `kinematic_bicycle_track_following` | 0.05 | 50 | 600 | `minisolver`, `minisolver_native`, `minisolver_speed`, `acados`, `acados_tuned`, `acados_sqp`, `casadi` | complete |
+| `mpcc_track_following` | `autonomous_driving` | `kinematic_bicycle_track_following` | 0.05 | 40 | 400 | `minisolver`, `minisolver_native`, `minisolver_speed`, `acados`, `acados_tuned`, `acados_sqp`, `casadi` | complete |
 
 ## Current Baseline Cases
 
@@ -24,26 +24,38 @@ These cases currently provide usable same-condition cross-solver comparisons und
 
 | Case | Backend | Contract | Requested Steps | Observed Steps | Success | Avg Iterations | Avg SQP Iterations | Median ms | P95 ms | Max ms | Avg Tracking Error | Max Constraint Violation |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `data_driven_mpc_lemniscate_tracking` | `minisolver` | comparable | 500 | 500 | 1 | 3.14 | - | 0.049491 | 0.0929865 | 0.156907 | 0.10448 | 0 |
+| `data_driven_mpc_lemniscate_tracking` | `minisolver` | comparable | 500 | 500 | 1 | 3.14 | - | 0.05203 | 0.097895 | 0.192647 | 0.10448 | 0 |
+| `data_driven_mpc_lemniscate_tracking` | `minisolver_native` | comparable | 500 | 500 | 1 | 3.152 | - | 0.043341 | 0.081782 | 0.121281 | 0.10448 | 0 |
+| `data_driven_mpc_lemniscate_tracking` | `minisolver_speed` | comparable | 500 | 500 | 1 | 1 | - | 0.01921 | 0.0194514 | 0.047801 | 0.104542 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `acados` | comparable | 500 | 500 | 1 | 2.54 | 1 | 0.063951 | 0.0986925 | 0.179833 | 0.0951679 | 0 |
+| `data_driven_mpc_lemniscate_tracking` | `acados_tuned` | comparable | 500 | 500 | 1 | 2.568 | 1 | 0.045015 | 0.0606814 | 0.154052 | 0.0951722 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `acados_sqp` | comparable | 500 | 500 | 1 | 2.54 | 1 | 0.0874864 | 0.137135 | 0.187522 | 0.0951679 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `casadi` | comparable | 500 | 500 | 1 | 1.002 | - | 6.01327 | 7.34338 | 12.179 | 0.10448 | 1.77636e-15 |
 | `data_driven_mpc_lemniscate_tracking` | `clarabel` | comparable | 500 | 500 | 1 | 7.452 | - | 0.326664 | 0.504898 | 0.592107 | 0.10448 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `altro` | comparable | 500 | 500 | 0.388 | 2.27835 | - | 9.42932 | 9.71721 | 13.6595 | 195.26 | 3.53392e-05 |
-| `data_driven_mpc_loop_tracking` | `minisolver` | comparable | 500 | 500 | 1 | 2.644 | - | 0.049855 | 0.0539014 | 0.162161 | 0.0273858 | 0 |
+| `data_driven_mpc_loop_tracking` | `minisolver` | comparable | 500 | 500 | 1 | 2.644 | - | 0.0485855 | 0.05431 | 0.093921 | 0.0273858 | 0 |
+| `data_driven_mpc_loop_tracking` | `minisolver_native` | comparable | 500 | 500 | 1 | 2.644 | - | 0.04344 | 0.0466315 | 0.082431 | 0.0273858 | 0 |
+| `data_driven_mpc_loop_tracking` | `minisolver_speed` | comparable | 500 | 500 | 1 | 1 | - | 0.019121 | 0.01935 | 0.048501 | 0.0273885 | 0 |
 | `data_driven_mpc_loop_tracking` | `acados` | comparable | 500 | 500 | 1 | 2.078 | 1 | 0.063881 | 0.080922 | 0.195982 | 0.0214657 | 0 |
+| `data_driven_mpc_loop_tracking` | `acados_tuned` | comparable | 500 | 500 | 1 | 2.07 | 1 | 0.044551 | 0.0501235 | 0.145091 | 0.0214656 | 0 |
 | `data_driven_mpc_loop_tracking` | `acados_sqp` | comparable | 500 | 500 | 1 | 2.078 | 1 | 0.087091 | 0.108361 | 0.253083 | 0.0214657 | 0 |
 | `data_driven_mpc_loop_tracking` | `casadi` | comparable | 500 | 500 | 1 | 1 | - | 6.03558 | 6.10692 | 7.21056 | 0.0273858 | 0 |
 | `data_driven_mpc_loop_tracking` | `clarabel` | comparable | 500 | 500 | 1 | 6.596 | - | 0.309244 | 0.39291 | 0.428415 | 0.0273858 | 0 |
 | `data_driven_mpc_loop_tracking` | `altro` | comparable | 500 | 500 | 1 | 2 | - | 0.144421 | 0.165051 | 0.269874 | 0.0273858 | 0 |
-| `nonlinear_mpcc_fssim_following` | `minisolver` | comparable | 1200 | 1200 | 1 | 2.10167 | - | 0.122996 | 0.158133 | 0.385264 | 0.00106131 | 0 |
+| `nonlinear_mpcc_fssim_following` | `minisolver` | comparable | 1200 | 1200 | 1 | 2.10167 | - | 0.118526 | 0.151582 | 0.337953 | 0.00106131 | 0 |
+| `nonlinear_mpcc_fssim_following` | `minisolver_native` | comparable | 1200 | 1200 | 1 | 2.10167 | - | 0.107851 | 0.139059 | 0.316274 | 0.00106131 | 0 |
+| `nonlinear_mpcc_fssim_following` | `minisolver_speed` | comparable | 1200 | 1200 | 1 | 1.06583 | - | 0.072156 | 0.118236 | 0.293303 | 0.00106133 | 0 |
 | `nonlinear_mpcc_fssim_following` | `acados` | comparable | 1200 | 1200 | 0.999 | 5.58966 | 1 | 0.36434 | 0.410245 | 0.758859 | 0.00110226 | 0 |
+| `nonlinear_mpcc_fssim_following` | `acados_tuned` | comparable | 1200 | 1200 | 0.999 | 3.11593 | 1 | 0.126196 | 0.161687 | 0.275384 | 0.00110225 | 0 |
 | `nonlinear_mpcc_fssim_following` | `acados_sqp` | comparable | 1200 | 1200 | 1 | 5.90333 | 1.0525 | 0.405945 | 0.770262 | 0.931571 | 0.0010614 | 0 |
 | `nonlinear_mpcc_fssim_following` | `casadi` | comparable | 1200 | 1200 | 0.969 | 1.42734 | - | 0.634703 | 138.899 | 4587.83 | 0.265533 | 0 |
 | `nonlinear_mpcc_fssim_following` | `clarabel` | unsupported | 1200 | - | - | - | - | - | - | - | - | - |
 | `nonlinear_mpcc_fssim_following` | `altro` | unsupported | 1200 | - | - | - | - | - | - | - | - | - |
-| `nonlinear_mpcc_porto_following` | `minisolver` | comparable | 600 | 600 | 1 | 2.32833 | - | 0.103811 | 0.131746 | 0.292694 | 0.00208937 | 0 |
+| `nonlinear_mpcc_porto_following` | `minisolver` | comparable | 600 | 600 | 1 | 2.32833 | - | 0.100701 | 0.128779 | 0.308373 | 0.00208937 | 0 |
+| `nonlinear_mpcc_porto_following` | `minisolver_native` | comparable | 600 | 600 | 1 | 2.32833 | - | 0.092846 | 0.118877 | 0.251493 | 0.00208937 | 0 |
+| `nonlinear_mpcc_porto_following` | `minisolver_speed` | comparable | 600 | 600 | 1 | 1.18667 | - | 0.0610105 | 0.100274 | 0.257412 | 0.00208939 | 0 |
 | `nonlinear_mpcc_porto_following` | `acados` | comparable | 600 | 600 | 0.998 | 6.03172 | 1 | 0.311229 | 0.358031 | 0.637907 | 0.00216734 | 0 |
+| `nonlinear_mpcc_porto_following` | `acados_tuned` | comparable | 600 | 600 | 0.998 | 3.3222 | 1 | 0.106471 | 0.144644 | 1.81945 | 0.0021669 | 0 |
 | `nonlinear_mpcc_porto_following` | `acados_sqp` | comparable | 600 | 600 | 1 | 7.64667 | 1.26833 | 0.36701 | 0.694369 | 0.81313 | 0.00209014 | 0 |
 | `nonlinear_mpcc_porto_following` | `casadi` | comparable | 600 | 600 | 0.8 | 1.55208 | - | 0.512161 | 3181.76 | 5099.49 | 1.87096 | 13.7211 |
 | `nonlinear_mpcc_porto_following` | `clarabel` | unsupported | 600 | - | - | - | - | - | - | - | - | - |
@@ -55,8 +67,11 @@ These cases currently provide usable same-condition cross-solver comparisons und
 
 | Case | Backend | Contract | Requested Steps | Observed Steps | Success | Avg Iterations | Avg SQP Iterations | Median ms | P95 ms | Max ms | Avg Tracking Error | Max Constraint Violation |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `mpcc_track_following` | `minisolver` | comparable | 400 | 400 | 1 | 2.915 | - | 0.105376 | 0.140663 | 0.181482 | 0.0100655 | 0 |
+| `mpcc_track_following` | `minisolver` | comparable | 400 | 400 | 1 | 2.915 | - | 0.101661 | 0.13891 | 0.225912 | 0.0100655 | 0 |
+| `mpcc_track_following` | `minisolver_native` | comparable | 400 | 400 | 1 | 2.915 | - | 0.102197 | 0.138048 | 0.210312 | 0.0100655 | 0 |
+| `mpcc_track_following` | `minisolver_speed` | comparable | 400 | 400 | 1 | 1.46 | - | 0.0528155 | 0.086852 | 0.216782 | 0.0100654 | 0 |
 | `mpcc_track_following` | `acados` | comparable | 400 | 400 | 0.998 | 7.03008 | 1 | 0.287478 | 0.324008 | 0.369775 | 0.0100741 | 0 |
+| `mpcc_track_following` | `acados_tuned` | comparable | 400 | 400 | 0.998 | 4.20802 | 1 | 0.0983865 | 0.12406 | 0.284944 | 0.0100726 | 0 |
 | `mpcc_track_following` | `acados_sqp` | comparable | 400 | 400 | 1 | 12.8425 | 1.83 | 0.593323 | 0.934811 | 1.19007 | 0.0100745 | 0 |
 | `mpcc_track_following` | `casadi` | comparable | 400 | 400 | 0.637 | 2.91765 | - | 1.35733 | 2559.7 | 4447.16 | 1.00218 | 4.2645 |
 | `mpcc_track_following` | `clarabel` | unsupported | 400 | - | - | - | - | - | - | - | - | - |
@@ -70,9 +85,12 @@ These cases currently provide usable same-condition cross-solver comparisons und
 - `comparable` means that backend supports the candidate and produced the candidate's requested closed-loop step count. It does not by itself certify an equivalent full-solve optimality budget.
 - `missing` means the backend should be comparable for that candidate but no raw result is present in `results/raw/`.
 - `unsupported` means the backend does not implement that model family in this harness and is excluded from ranking for that case.
-- `MiniSolver` uses generated models plus native C++ closed-loop runners with `tol_con=tol_dual=1e-4` for asset candidates.
-- `acados` uses Python export/codegen plus compiled C closed-loop runners; export time is excluded. `acados` rows use `SQP_RTI`, so treat them as RTI closed-loop baselines and do not mix them into strict full-solve rankings when their quality metrics diverge.
-- `acados_sqp` uses the same acados asset models with `nlp_solver_type=SQP`, `tol=qp_tol=1e-4`, and `nlp_solver_max_iter=60`; use these rows for the stricter MiniSolver-vs-acados full-solve comparison when their quality metrics pass the same gate.
+- `minisolver` uses generated models plus native C++ closed-loop runners with `tol_con=tol_dual=1e-4` for asset candidates, compiled with the repository's default release flags.
+- `minisolver_native` is the same MiniSolver benchmark compiled with `NMPC_BENCH_MINISOLVER_NATIVE_ARCH=ON`, which adds `-march=native` on GCC/Clang.
+- `minisolver_speed` is the real-time speed row: native build, `TerminationProfile::ACCEPTABLE_NMPC`, and `LineSearchType::NONE`; SOC remains disabled as in the default asset runner.
+- `acados` uses Python export/codegen plus compiled C closed-loop runners; export time is excluded. This row is the retained pre-tuning RTI baseline in `results/raw/acados/`.
+- `acados_tuned` is the optimized RTI row: `SQP_RTI`, HPIPM `SPEED`, and partial-condensing horizon `floor(N/10)`. Treat it as a tuned real-time closed-loop baseline and do not mix it into strict full-solve rankings when quality metrics diverge.
+- `acados_sqp` uses the same acados asset models with `nlp_solver_type=SQP`, HPIPM `SPEED`, `tol=qp_tol=1e-4`, and `nlp_solver_max_iter=60`; driving SQP cases keep `qp_solver_cond_N=N` to satisfy acados warm-start-from-NLP requirements. Use these rows for the stricter MiniSolver-vs-acados full-solve comparison when their quality metrics pass the same gate.
 - `CasADi` uses native C++ runners with a pre-built `nlpsol('sqpmethod')` graph.
 - `ALTRO` uses ALTRO's C++ API and is currently limited to the convex robotics reference-tracking cases.
 - `max_constraint_violation` is the current closed-loop step violation, not the maximum predicted violation over the full horizon.
@@ -86,6 +104,6 @@ These cases currently provide usable same-condition cross-solver comparisons und
 
 ## Files
 
-- Raw CSVs: `results/raw/minisolver/`, `results/raw/acados/`, `results/raw/acados_sqp/`, `results/raw/casadi/`, `results/raw/clarabel/`, `results/raw/altro/`
+- Raw CSVs: `results/raw/minisolver/`, `results/raw/minisolver_native/`, `results/raw/minisolver_speed/`, `results/raw/acados/`, `results/raw/acados_tuned/`, `results/raw/acados_sqp/`, `results/raw/casadi/`, `results/raw/clarabel/`, `results/raw/altro/`
 - Aggregate CSV: `results/summary.csv`
 - Aggregate JSON: `results/summary.json`

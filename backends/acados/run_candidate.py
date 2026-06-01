@@ -92,6 +92,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--acados-repo", type=Path, default=default_acados_repo())
     parser.add_argument("--profile", choices=["rti", "sqp"], default="rti")
+    parser.add_argument("--tuning", choices=["baseline", "tuned"], default="baseline")
     parser.add_argument("--output-root", type=Path, default=None)
     parser.add_argument("--results-root", type=Path, default=None)
     parser.add_argument("--steps", type=int, default=None)
@@ -104,6 +105,39 @@ def parse_args() -> argparse.Namespace:
 
 def _model_upper(name: str) -> str:
     return name.upper()
+
+
+def acados_backend_name(profile: str, tuning: str) -> str:
+    if profile == "rti":
+        return "acados_tuned" if tuning == "tuned" else "acados"
+    return "acados_sqp"
+
+
+def default_output_root(profile: str, tuning: str) -> Path:
+    backend_name = acados_backend_name(profile, tuning)
+    if backend_name == "acados":
+        return Path("out/acados_assets")
+    if backend_name == "acados_sqp":
+        return Path("out/acados_assets_sqp")
+    return Path(f"out/{backend_name}_assets")
+
+
+def configure_hpipm_options(ocp, horizon: int, profile: str, tuning: str, *, driving: bool = False) -> tuple[int, str]:
+    if profile == "sqp":
+        cond_n = int(horizon) if driving else max(1, int(horizon) // 10)
+        ocp.solver_options.qp_solver_cond_N = cond_n
+        ocp.solver_options.hpipm_mode = "SPEED"
+        return cond_n, "SPEED"
+
+    if tuning == "baseline":
+        cond_n = int(horizon)
+        ocp.solver_options.qp_solver_cond_N = cond_n
+        return cond_n, "BALANCE"
+
+    cond_n = max(1, int(horizon) // 10)
+    ocp.solver_options.qp_solver_cond_N = cond_n
+    ocp.solver_options.hpipm_mode = "SPEED"
+    return cond_n, "SPEED"
 
 
 def configure_solver_profile(ocp, profile: str, *, driving: bool = False) -> None:
@@ -123,7 +157,7 @@ def configure_solver_profile(ocp, profile: str, *, driving: bool = False) -> Non
     raise ValueError(f"unsupported acados profile: {profile}")
 
 
-def export_kinematic_bicycle(candidate: dict, case_root: Path, profile: str) -> dict:
+def export_kinematic_bicycle(candidate: dict, case_root: Path, profile: str, tuning: str) -> dict:
     import casadi as ca
     from acados_template import AcadosModel, AcadosOcp, AcadosOcpSolver
 
@@ -244,7 +278,7 @@ def export_kinematic_bicycle(candidate: dict, case_root: Path, profile: str) -> 
     ocp.cost.Zu_e = ocp.cost.Zu.copy()
     ocp.solver_options.tf = horizon * dt
     ocp.solver_options.qp_solver = "PARTIAL_CONDENSING_HPIPM"
-    ocp.solver_options.qp_solver_cond_N = horizon
+    cond_n, hpipm_mode = configure_hpipm_options(ocp, horizon, profile, tuning, driving=True)
     ocp.solver_options.hessian_approx = "GAUSS_NEWTON"
     ocp.solver_options.integrator_type = "DISCRETE"
     configure_solver_profile(ocp, profile, driving=True)
@@ -262,8 +296,12 @@ def export_kinematic_bicycle(candidate: dict, case_root: Path, profile: str) -> 
         "json_file": str(json_file),
         "runner_template": "kinematic_bicycle_asset_main.c.in",
         "profile": profile,
+        "tuning": tuning,
+        "backend_name": acados_backend_name(profile, tuning),
         "use_rti": profile == "rti",
         "horizon": horizon,
+        "hpipm_mode": hpipm_mode,
+        "qp_solver_cond_N": cond_n,
         "dt": dt,
         "target_speed_mps": float(candidate.get("target_speed_mps", 0.0)),
         "wheelbase": wheelbase,
@@ -272,7 +310,7 @@ def export_kinematic_bicycle(candidate: dict, case_root: Path, profile: str) -> 
     }
 
 
-def export_double_integrator_3d(candidate: dict, case_root: Path, profile: str) -> dict:
+def export_double_integrator_3d(candidate: dict, case_root: Path, profile: str, tuning: str) -> dict:
     import casadi as ca
     from acados_template import AcadosModel, AcadosOcp, AcadosOcpSolver
 
@@ -326,7 +364,7 @@ def export_double_integrator_3d(candidate: dict, case_root: Path, profile: str) 
     ocp.constraints.idxbu = np.array([0, 1, 2], dtype=np.int64)
     ocp.solver_options.tf = horizon * dt
     ocp.solver_options.qp_solver = "PARTIAL_CONDENSING_HPIPM"
-    ocp.solver_options.qp_solver_cond_N = horizon
+    cond_n, hpipm_mode = configure_hpipm_options(ocp, horizon, profile, tuning)
     ocp.solver_options.hessian_approx = "GAUSS_NEWTON"
     ocp.solver_options.integrator_type = "ERK"
     ocp.solver_options.sim_method_num_stages = 4
@@ -346,8 +384,12 @@ def export_double_integrator_3d(candidate: dict, case_root: Path, profile: str) 
         "json_file": str(json_file),
         "runner_template": "double_integrator_3d_asset_main.c.in",
         "profile": profile,
+        "tuning": tuning,
+        "backend_name": acados_backend_name(profile, tuning),
         "use_rti": profile == "rti",
         "horizon": horizon,
+        "hpipm_mode": hpipm_mode,
+        "qp_solver_cond_N": cond_n,
         "dt": dt,
         "defaults": {"steps": int(candidate["closed_loop_steps"])},
     }
@@ -362,7 +404,7 @@ EXPORTERS = {
 def render_runner(metadata: dict, template_dir: Path) -> str:
     text = (template_dir / metadata["runner_template"]).read_text(encoding="utf-8")
     delta_max = float(metadata.get("delta_max", 0.50))
-    backend_name = "acados" if metadata.get("profile", "rti") == "rti" else "acados_sqp"
+    backend_name = str(metadata.get("backend_name") or acados_backend_name(metadata.get("profile", "rti"), metadata.get("tuning", "baseline")))
     replacements = {
         "@CANDIDATE_NAME@": metadata["candidate_name"],
         "@MODEL_NAME@": metadata["model_name"],
@@ -415,9 +457,9 @@ def main() -> int:
     candidate = load_candidate(args.candidate)
     candidate_name = candidate["name"]
     if args.output_root is None:
-        args.output_root = Path("out/acados_assets" if args.profile == "rti" else "out/acados_assets_sqp")
+        args.output_root = default_output_root(args.profile, args.tuning)
     if args.results_root is None:
-        args.results_root = Path("results/raw/acados" if args.profile == "rti" else "results/raw/acados_sqp")
+        args.results_root = Path("results/raw") / acados_backend_name(args.profile, args.tuning)
     case_root = args.output_root / candidate_name
     case_root.mkdir(parents=True, exist_ok=True)
     metadata_path = case_root / "metadata.json"
@@ -431,12 +473,15 @@ def main() -> int:
         exporter = EXPORTERS.get(candidate["model_family"])
         if exporter is None:
             fail(f"unsupported model_family for acados asset backend: {candidate['model_family']}")
-        metadata = exporter(candidate, case_root, args.profile)
+        metadata = exporter(candidate, case_root, args.profile, args.tuning)
         dump_json(metadata_path, metadata)
     else:
         if not metadata_path.exists():
             fail(f"metadata missing, cannot skip export: {metadata_path}")
         metadata = load_json(metadata_path)
+        metadata.setdefault("profile", args.profile)
+        metadata.setdefault("tuning", args.tuning)
+        metadata.setdefault("backend_name", acados_backend_name(args.profile, args.tuning))
 
     binary = build_generated_runner(metadata, case_root, args.skip_build)
     if args.prepare_only:

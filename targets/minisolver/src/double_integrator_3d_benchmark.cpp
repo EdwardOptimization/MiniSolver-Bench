@@ -17,6 +17,17 @@ namespace {
 
 constexpr int kMaxHorizon = 128;
 
+enum class SolverProfile {
+    Default,
+    Speed,
+};
+
+SolverProfile parse_solver_profile(const std::string& value) {
+    if (value == "default") return SolverProfile::Default;
+    if (value == "speed") return SolverProfile::Speed;
+    throw std::runtime_error("unknown solver profile: " + value);
+}
+
 template <typename Model, int MAX_N>
 void shift_primal_guess(MiniSolver<Model, MAX_N>& solver) {
     const int N = solver.get_horizon();
@@ -37,7 +48,7 @@ void shift_primal_guess(MiniSolver<Model, MAX_N>& solver) {
     }
 }
 
-SolverConfig make_config() {
+SolverConfig make_config(SolverProfile profile) {
     SolverConfig config;
     config.print_level = PrintLevel::NONE;
     config.integrator = IntegratorType::RUNGE_KUTTA_4;
@@ -50,6 +61,10 @@ SolverConfig make_config() {
     config.tol_con = 1e-4;
     config.tol_dual = 1e-4;
     config.backend = Backend::CPU_SERIAL;
+    if (profile == SolverProfile::Speed) {
+        config.line_search_type = LineSearchType::NONE;
+        config.termination_profile = TerminationProfile::ACCEPTABLE_NMPC;
+    }
     return config;
 }
 
@@ -59,6 +74,7 @@ struct Args {
     int horizon = 25;
     int steps = 500;
     double dt = 0.04;
+    SolverProfile solver_profile = SolverProfile::Default;
 };
 
 Args parse_args(int argc, char** argv) {
@@ -74,6 +90,7 @@ Args parse_args(int argc, char** argv) {
         else if (key == "--horizon") args.horizon = std::stoi(need("--horizon"));
         else if (key == "--steps") args.steps = std::stoi(need("--steps"));
         else if (key == "--dt") args.dt = std::stod(need("--dt"));
+        else if (key == "--solver-profile") args.solver_profile = parse_solver_profile(need("--solver-profile"));
         else throw std::runtime_error("unknown argument: " + key);
     }
     if (args.asset_path.empty() || args.output_path.empty()) {
@@ -144,7 +161,7 @@ int main(int argc, char** argv) {
     try {
         const Args args = parse_args(argc, argv);
         const auto asset = nmpc_bench::load_robot_reference(args.asset_path);
-        MiniSolver<DoubleIntegrator3DTrackingModel, kMaxHorizon> solver(args.horizon, Backend::CPU_SERIAL, make_config());
+        MiniSolver<DoubleIntegrator3DTrackingModel, kMaxHorizon> solver(args.horizon, Backend::CPU_SERIAL, make_config(args.solver_profile));
         solver.set_dt(args.dt);
 
         std::vector<double> current = {asset.x.front(), asset.y.front(), asset.z.front(), asset.vx.front(), asset.vy.front(), asset.vz.front()};

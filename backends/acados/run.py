@@ -76,7 +76,27 @@ def dump_json(path: Path, data: dict) -> None:
         fh.write("\n")
 
 
-def export_pendulum_on_cart(acados_repo: Path, case_root: Path) -> dict:
+def acados_backend_name(tuning: str) -> str:
+    return "acados_tuned" if tuning == "tuned" else "acados"
+
+
+def default_output_root(tuning: str) -> Path:
+    return Path("out/acados_tuned") if tuning == "tuned" else Path("out/acados")
+
+
+def configure_hpipm_options(ocp, horizon: int, tuning: str) -> tuple[int, str]:
+    if tuning == "baseline":
+        cond_n = int(horizon)
+        ocp.solver_options.qp_solver_cond_N = cond_n
+        return cond_n, "BALANCE"
+
+    cond_n = max(1, int(horizon) // 2)
+    ocp.solver_options.qp_solver_cond_N = cond_n
+    ocp.solver_options.hpipm_mode = "SPEED"
+    return cond_n, "SPEED"
+
+
+def export_pendulum_on_cart(acados_repo: Path, case_root: Path, tuning: str) -> dict:
     import numpy as np
     import scipy.linalg
     from casadi import vertcat
@@ -122,7 +142,7 @@ def export_pendulum_on_cart(acados_repo: Path, case_root: Path) -> dict:
     ocp.solver_options.sim_method_newton_iter = 10
     ocp.translate_nls_cost_to_conl()
     ocp.solver_options.nlp_solver_type = "SQP_RTI"
-    ocp.solver_options.qp_solver_cond_N = n_horizon
+    cond_n, hpipm_mode = configure_hpipm_options(ocp, n_horizon, tuning)
     ocp.solver_options.tf = tf
 
     generated_dir = case_root / "generated"
@@ -140,10 +160,14 @@ def export_pendulum_on_cart(acados_repo: Path, case_root: Path) -> dict:
         "x0_init": x0.tolist(),
         "tf": tf,
         "horizon": n_horizon,
+        "tuning": tuning,
+        "backend_name": acados_backend_name(tuning),
+        "hpipm_mode": hpipm_mode,
+        "qp_solver_cond_N": cond_n,
     }
 
 
-def export_race_cars(acados_repo: Path, case_root: Path) -> dict:
+def export_race_cars(acados_repo: Path, case_root: Path, tuning: str) -> dict:
     import numpy as np
     import scipy.linalg
     from acados_template import AcadosModel, AcadosOcp, AcadosOcpSolver
@@ -250,6 +274,7 @@ def export_race_cars(acados_repo: Path, case_root: Path) -> dict:
     ocp.solver_options.integrator_type = "ERK"
     ocp.solver_options.sim_method_num_stages = 4
     ocp.solver_options.sim_method_num_steps = 3
+    cond_n, hpipm_mode = configure_hpipm_options(ocp, n_horizon, tuning)
 
     generated_dir = case_root / "generated"
     json_file = case_root / "acados_ocp_race_cars.json"
@@ -266,12 +291,16 @@ def export_race_cars(acados_repo: Path, case_root: Path) -> dict:
         "x0_init": model.x0.tolist(),
         "tf": tf,
         "horizon": n_horizon,
+        "tuning": tuning,
+        "backend_name": acados_backend_name(tuning),
+        "hpipm_mode": hpipm_mode,
+        "qp_solver_cond_N": cond_n,
         "track_pathlength": float(constraint.pathlength),
         "sref_n": 3.0,
     }
 
 
-def export_chain_mass(acados_repo: Path, case_root: Path) -> dict:
+def export_chain_mass(acados_repo: Path, case_root: Path, tuning: str) -> dict:
     import numpy as np
     import scipy.linalg
     from acados_template import AcadosOcp, AcadosOcpSolver
@@ -359,7 +388,7 @@ def export_chain_mass(acados_repo: Path, case_root: Path) -> dict:
     ocp.solver_options.nlp_solver_max_iter = chain_params["nlp_iter"]
     ocp.solver_options.sim_method_num_stages = 2
     ocp.solver_options.sim_method_num_steps = 2
-    ocp.solver_options.qp_solver_cond_N = n_horizon
+    cond_n, hpipm_mode = configure_hpipm_options(ocp, n_horizon, tuning)
     ocp.solver_options.qp_tol = chain_params["nlp_tol"]
     ocp.solver_options.tol = chain_params["nlp_tol"]
     ocp.solver_options.tf = tf
@@ -382,10 +411,15 @@ def export_chain_mass(acados_repo: Path, case_root: Path) -> dict:
         "wall_count": int(nbx),
         "perturb_scale": float(perturb_scale),
         "seed": int(seed),
+        "horizon": int(n_horizon),
+        "tuning": tuning,
+        "backend_name": acados_backend_name(tuning),
+        "hpipm_mode": hpipm_mode,
+        "qp_solver_cond_N": cond_n,
     }
 
 
-def export_quadrotor_nav(acados_repo: Path, case_root: Path) -> dict:
+def export_quadrotor_nav(acados_repo: Path, case_root: Path, tuning: str) -> dict:
     import numpy as np
     import scipy.linalg
     import casadi as ca
@@ -457,7 +491,7 @@ def export_quadrotor_nav(acados_repo: Path, case_root: Path) -> dict:
     ocp.solver_options.sim_method_num_steps = 1
     ocp.solver_options.qp_solver = "PARTIAL_CONDENSING_HPIPM"
     ocp.solver_options.hessian_approx = "GAUSS_NEWTON"
-    ocp.solver_options.qp_solver_cond_N = int(common.N / 2)
+    cond_n, hpipm_mode = configure_hpipm_options(ocp, int(common.N), tuning)
     ocp.solver_options.nlp_solver_type = "SQP_RTI"
     ocp.solver_options.tol = 1e-3
 
@@ -479,6 +513,10 @@ def export_quadrotor_nav(acados_repo: Path, case_root: Path) -> dict:
         "s_max": float(common.S_MAX),
         "tf": float(common.Tf),
         "horizon": int(common.N),
+        "tuning": tuning,
+        "backend_name": acados_backend_name(tuning),
+        "hpipm_mode": hpipm_mode,
+        "qp_solver_cond_N": cond_n,
     }
 
 
@@ -537,8 +575,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Export, build and run one official acados benchmark case.")
     parser.add_argument("--case", choices=backend_case_names("acados"), required=True)
     parser.add_argument("--acados-repo", type=Path, default=default_acados_repo())
-    parser.add_argument("--output-root", type=Path, default=Path("out/acados"))
-    parser.add_argument("--results-root", type=Path, default=Path("results/raw/acados"))
+    parser.add_argument("--tuning", choices=["baseline", "tuned"], default="baseline")
+    parser.add_argument("--output-root", type=Path, default=None)
+    parser.add_argument("--results-root", type=Path, default=None)
     parser.add_argument("--steps", type=int, default=None)
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--skip-export", action="store_true")
@@ -549,15 +588,21 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    backend_name = acados_backend_name(args.tuning)
+    if args.output_root is None:
+        args.output_root = default_output_root(args.tuning)
+    if args.results_root is None:
+        args.results_root = Path("results/raw") / backend_name
     case_spec = load_case(args.case)
     case_root = args.output_root / args.case
     case_root.mkdir(parents=True, exist_ok=True)
     metadata_path = case_root / "metadata.json"
 
+    configure_acados_python(args.acados_repo)
+
     if not args.skip_export:
         import_python_dependencies()
-        configure_acados_python(args.acados_repo)
-        metadata = EXPORTERS[args.case](args.acados_repo.resolve(), case_root)
+        metadata = EXPORTERS[args.case](args.acados_repo.resolve(), case_root, args.tuning)
         metadata["runner_template"] = case_spec["backends"]["acados"]["runner_template"]
         metadata["official_example"] = case_spec["official_example"]
         dump_json(metadata_path, metadata)
@@ -565,6 +610,8 @@ def main() -> int:
         if not metadata_path.exists():
             fail(f"metadata missing, cannot skip export: {metadata_path}")
         metadata = load_json(metadata_path)
+        metadata.setdefault("tuning", args.tuning)
+        metadata.setdefault("backend_name", backend_name)
 
     generated_dir = Path(metadata["generated_dir"])
     if not generated_dir.exists():
