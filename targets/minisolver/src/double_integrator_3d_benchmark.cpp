@@ -40,7 +40,7 @@ void shift_primal_guess(MiniSolver<Model, MAX_N>& solver) {
 SolverConfig make_config() {
     SolverConfig config;
     config.print_level = PrintLevel::NONE;
-    config.integrator = IntegratorType::RK4_EXPLICIT;
+    config.integrator = IntegratorType::RUNGE_KUTTA_4;
     config.barrier_strategy = BarrierStrategy::MEHROTRA;
     config.line_search_type = LineSearchType::FILTER;
     config.enable_soc = false;

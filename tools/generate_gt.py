@@ -114,7 +114,7 @@ def solve_kinematic_bicycle(N: int, dt: float, x0: np.ndarray, refs: dict[str, n
                 u[1],
             )
 
-        # RK4 discretization to match MiniSolver default integrator (RK4_EXPLICIT).
+        # RK4 discretization to match MiniSolver default integrator (RUNGE_KUTTA_4).
         k1 = f(xk, uk)
         k2 = f(xk + 0.5 * dt * k1, uk)
         k3 = f(xk + 0.5 * dt * k2, uk)
@@ -231,7 +231,7 @@ def solve_double_integrator_3d(N: int, dt: float, x0: np.ndarray, refs: dict[str
         def f(x: ca.MX, u: ca.MX) -> ca.MX:
             return ca.vertcat(x[3], x[4], x[5], u[0], u[1], u[2])
 
-        # RK4 discretization to match MiniSolver default integrator (RK4_EXPLICIT).
+        # RK4 discretization to match MiniSolver default integrator (RUNGE_KUTTA_4).
         k1 = f(xk, uk)
         k2 = f(xk + 0.5 * dt * k1, uk)
         k3 = f(xk + 0.5 * dt * k2, uk)

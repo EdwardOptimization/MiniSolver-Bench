@@ -20,7 +20,7 @@ struct DoubleIntegrator3DTrackingModel {
 
     static constexpr std::uint64_t model_fingerprint = 0x9f664c9e7d7936cbull;
 
-    static constexpr IntegratorType generated_integrator = IntegratorType::RK4_EXPLICIT;
+    static constexpr IntegratorType generated_integrator = IntegratorType::RUNGE_KUTTA_4;
 
     static constexpr std::array<bool, NC> constraint_has_l1 = {false, false, false, false, false, false};
     static constexpr std::array<bool, NC> constraint_has_l2 = {false, false, false, false, false, false};
@@ -124,7 +124,7 @@ struct DoubleIntegrator3DTrackingModel {
             case IntegratorType::EULER_EXPLICIT:
                 return x_in + dynamics_continuous(x_in, u_in, p_in) * dt;
 
-            case IntegratorType::RK2_EXPLICIT:
+            case IntegratorType::RUNGE_KUTTA_2:
             {
                auto k1 = dynamics_continuous(x_in, u_in, p_in);
                auto k2 = dynamics_continuous<T>(x_in + k1 * (0.5 * dt), u_in, p_in);
@@ -141,7 +141,7 @@ struct DoubleIntegrator3DTrackingModel {
                 return x_next;
             }
 
-            case IntegratorType::RK2_IMPLICIT:
+            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 // Implicit Midpoint: k = f(x + 0.5*dt*k). x_next = x + dt*k
                 MSVec<T, NX> k = dynamics_continuous(x_in, u_in, p_in); // Guess k0
@@ -151,8 +151,8 @@ struct DoubleIntegrator3DTrackingModel {
                 return x_in + k * dt;
             }
 
-            case IntegratorType::RK4_EXPLICIT:
-            case IntegratorType::RK4_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_4:
+            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                auto k1 = dynamics_continuous(x_in, u_in, p_in);
                auto k2 = dynamics_continuous<T>(x_in + k1 * (0.5 * dt), u_in, p_in);
@@ -211,8 +211,8 @@ struct DoubleIntegrator3DTrackingModel {
                 kp.B(5,2) = dt;
                 break;
             }
-            case IntegratorType::RK2_EXPLICIT:
-            case IntegratorType::RK2_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_2:
+            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 T tmp_d0 = ax*dt;
                 T tmp_d1 = ay*dt;
@@ -247,8 +247,8 @@ struct DoubleIntegrator3DTrackingModel {
                 kp.B(5,2) = dt;
                 break;
             }
-            case IntegratorType::RK4_EXPLICIT:
-            case IntegratorType::RK4_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_4:
+            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                 T tmp_d0 = 3.0*dt;
                 T tmp_d1 = 0.16666666666666666*dt;

@@ -214,7 +214,7 @@ void shift_primal_guess(MiniSolver<Model, MAX_N>& solver) {
 SolverConfig make_solver_config() {
     SolverConfig config;
     config.print_level = PrintLevel::NONE;
-    config.integrator = IntegratorType::RK4_EXPLICIT;
+    config.integrator = IntegratorType::RUNGE_KUTTA_4;
     config.barrier_strategy = BarrierStrategy::MEHROTRA;
     config.line_search_type = LineSearchType::FILTER;
     config.max_iters = 40;
@@ -826,7 +826,7 @@ std::vector<PendulumStep> run_pendulum_case(const Args& args) {
             u,
             p,
             pendulum_tf / static_cast<double>(pendulum_horizon),
-            IntegratorType::RK4_EXPLICIT);
+            IntegratorType::RUNGE_KUTTA_4);
         current_state = to_array(next);
 
         shift_primal_guess(solver);
@@ -1090,7 +1090,7 @@ std::array<double, RaceCarsModel::NX> integrate_race_closed_loop_state(
             control,
             p,
             sub_dt,
-            IntegratorType::RK4_EXPLICIT);
+            IntegratorType::RUNGE_KUTTA_4);
     }
     return to_array(sub_state);
 }
@@ -1521,7 +1521,7 @@ std::vector<QuadStep> run_quad_case(const Args& args) {
             to_msvec<QuadrotorNavModel::NU>(warmup_solver.get_control(0)),
             p,
             quadrotor_nav_tf / static_cast<double>(quadrotor_nav_horizon),
-            IntegratorType::RK4_EXPLICIT);
+            IntegratorType::RUNGE_KUTTA_4);
         warm_state = to_array(next);
         shift_primal_guess(warmup_solver);
         warmup_solver.set_initial_state(std::vector<double>(warm_state.begin(), warm_state.end()));
@@ -1562,7 +1562,7 @@ std::vector<QuadStep> run_quad_case(const Args& args) {
             to_msvec<QuadrotorNavModel::NU>(solver.get_control(0)),
             p,
             quadrotor_nav_tf / static_cast<double>(quadrotor_nav_horizon),
-            IntegratorType::RK4_EXPLICIT);
+            IntegratorType::RUNGE_KUTTA_4);
         current_state = to_array(next);
         result.abs_n = std::abs(current_state[1]);
         result.abs_b = std::abs(current_state[2]);
@@ -1727,7 +1727,7 @@ std::vector<ChainStep> run_chain_case(const Args& args) {
             to_msvec<ChainMassModel::NU>(chain_mass_u_init),
             zero_p,
             chain_mass_ts,
-            IntegratorType::RK4_EXPLICIT);
+            IntegratorType::RUNGE_KUTTA_4);
         warm_state = to_array(next);
     }
     initialize_chain_solver(warmup_solver, warm_state);
@@ -1750,7 +1750,7 @@ std::vector<ChainStep> run_chain_case(const Args& args) {
             to_msvec<ChainMassModel::NU>(chain_mass_u_init),
             zero_p,
             chain_mass_ts,
-            IntegratorType::RK4_EXPLICIT);
+            IntegratorType::RUNGE_KUTTA_4);
         current_state = to_array(next);
     }
     initialize_chain_solver(solver, current_state);
@@ -1788,7 +1788,7 @@ std::vector<ChainStep> run_chain_case(const Args& args) {
             to_msvec<ChainMassModel::NU>(solver.get_control(0)),
             plant_p,
             chain_mass_ts,
-            IntegratorType::RK4_EXPLICIT);
+            IntegratorType::RUNGE_KUTTA_4);
         current_state = to_array(next);
         result.wall_dist = chain_wall_distance(current_state);
         results.push_back(result);

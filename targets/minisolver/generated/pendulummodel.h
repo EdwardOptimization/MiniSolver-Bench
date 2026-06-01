@@ -20,7 +20,7 @@ struct PendulumModel {
 
     static constexpr std::uint64_t model_fingerprint = 0xf9d198fb71b6b10cull;
 
-    static constexpr IntegratorType generated_integrator = IntegratorType::RK4_EXPLICIT;
+    static constexpr IntegratorType generated_integrator = IntegratorType::RUNGE_KUTTA_4;
 
     static constexpr std::array<bool, NC> constraint_has_l1 = {false, false};
     static constexpr std::array<bool, NC> constraint_has_l2 = {false, false};
@@ -128,7 +128,7 @@ struct PendulumModel {
             case IntegratorType::EULER_EXPLICIT:
                 return x_in + dynamics_continuous(x_in, u_in, p_in) * dt;
 
-            case IntegratorType::RK2_EXPLICIT:
+            case IntegratorType::RUNGE_KUTTA_2:
             {
                auto k1 = dynamics_continuous(x_in, u_in, p_in);
                auto k2 = dynamics_continuous<T>(x_in + k1 * (0.5 * dt), u_in, p_in);
@@ -145,7 +145,7 @@ struct PendulumModel {
                 return x_next;
             }
 
-            case IntegratorType::RK2_IMPLICIT:
+            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 // Implicit Midpoint: k = f(x + 0.5*dt*k). x_next = x + dt*k
                 MSVec<T, NX> k = dynamics_continuous(x_in, u_in, p_in); // Guess k0
@@ -155,8 +155,8 @@ struct PendulumModel {
                 return x_in + k * dt;
             }
 
-            case IntegratorType::RK4_EXPLICIT:
-            case IntegratorType::RK4_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_4:
+            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                auto k1 = dynamics_continuous(x_in, u_in, p_in);
                auto k2 = dynamics_continuous<T>(x_in + k1 * (0.5 * dt), u_in, p_in);
@@ -227,8 +227,8 @@ struct PendulumModel {
                 kp.B(3,0) = tmp_d15*tmp_d2;
                 break;
             }
-            case IntegratorType::RK2_EXPLICIT:
-            case IntegratorType::RK2_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_2:
+            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 T tmp_d0 = cos(theta);
                 T tmp_d1 = sin(theta);
@@ -314,8 +314,8 @@ struct PendulumModel {
                 kp.B(3,0) = tmp_d31*(-tmp_d12*tmp_d18*tmp_d56 + tmp_d13);
                 break;
             }
-            case IntegratorType::RK4_EXPLICIT:
-            case IntegratorType::RK4_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_4:
+            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                 T tmp_d0 = cos(theta);
                 T tmp_d1 = pow(tmp_d0, 2);

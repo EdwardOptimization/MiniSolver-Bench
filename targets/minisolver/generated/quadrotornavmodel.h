@@ -23,7 +23,7 @@ struct QuadrotorNavModel {
     static const int P_CALLBACK_TRACK_Z_BREAKS=P_CALLBACK_TRACK_Y_BREAKS + P_CALLBACK_AXIS_STRIDE;
     static const int P_CALLBACK_TRACK_Z_COEFFS=P_CALLBACK_TRACK_Z_BREAKS + P_CALLBACK_WINDOW_SEGMENTS + 1;
 
-    static constexpr IntegratorType generated_integrator = IntegratorType::RK4_EXPLICIT;
+    static constexpr IntegratorType generated_integrator = IntegratorType::RUNGE_KUTTA_4;
 
     static constexpr std::array<double, NC> constraint_weights = {0.0};
     static constexpr std::array<int, NC> constraint_types = {0};
@@ -4330,7 +4330,7 @@ ppoly_quad_track_z_d5(s);
     static MSVec<T, NX> dynamics_continuous(
         const MSVec<T, NX>& x_in,
         const MSVec<T, NU>& u_in,
-        const MSVec<T, NP>& p_in) 
+        const MSVec<T, NP>& p_in)
     {
         T s = x_in(0);
         T n = x_in(1);
@@ -4464,10 +4464,10 @@ b*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_qua
         IntegratorType type)
     {
         switch(type) {
-            case IntegratorType::EULER_EXPLICIT: 
+            case IntegratorType::EULER_EXPLICIT:
                 return x + dynamics_continuous(x, u, p) * dt;
-                
-            case IntegratorType::RK2_EXPLICIT: 
+
+            case IntegratorType::RUNGE_KUTTA_2:
             {
                auto k1 = dynamics_continuous(x, u, p);
                auto k2 = dynamics_continuous<T>(x + k1 * (0.5 * dt), u, p);
@@ -4484,7 +4484,7 @@ b*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_qua
                 return x_next;
             }
 
-            case IntegratorType::RK2_IMPLICIT:
+            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 // Implicit Midpoint: k = f(x + 0.5*dt*k). x_next = x + dt*k
                 MSVec<T, NX> k = dynamics_continuous(x, u, p); // Guess k0
@@ -4549,8 +4549,8 @@ b*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_qua
                 kp.B = fu1 * dt;
                 break;
             }
-            case IntegratorType::RK2_EXPLICIT:
-            case IntegratorType::RK2_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_2:
+            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 MSVec<T, NX> k1;
                 MSVec<T, NX> k2;
@@ -4572,8 +4572,8 @@ b*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_qua
                 kp.B = dk2_du * dt;
                 break;
             }
-            case IntegratorType::RK4_EXPLICIT:
-            case IntegratorType::RK4_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_4:
+            case IntegratorType::GAUSS_LEGENDRE_4:
             default:
             {
                 kp.f_resid = rk4_step<T>(kp.x, kp.u, kp.p, dt, &kp.A, &kp.B);
@@ -5311,6 +5311,6 @@ template<typename T>
     }
 
     // --- 5. Sparse Kernels (Generated) ---
-    
+
 };
 }

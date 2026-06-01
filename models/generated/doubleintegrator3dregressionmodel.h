@@ -1,7 +1,7 @@
 #pragma once
 #include "minisolver/core/types.h"
 #include "minisolver/core/solver_options.h"
-#include "minisolver/core/matrix_defs.h"
+#include "minisolver/matrix/matrix_defs.h"
 #include <cmath>
 #include <string>
 #include <array>
@@ -50,7 +50,7 @@ struct DoubleIntegrator3DRegressionModel {
     static MSVec<T, NX> dynamics_continuous(
         const MSVec<T, NX>& x_in,
         const MSVec<T, NU>& u_in,
-        const MSVec<T, NP>& p_in) 
+        const MSVec<T, NP>& p_in)
     {
         T vx = x_in(3);
         T vy = x_in(4);
@@ -81,10 +81,10 @@ struct DoubleIntegrator3DRegressionModel {
         IntegratorType type)
     {
         switch(type) {
-            case IntegratorType::EULER_EXPLICIT: 
+            case IntegratorType::EULER_EXPLICIT:
                 return x + dynamics_continuous(x, u, p) * dt;
-                
-            case IntegratorType::RK2_EXPLICIT: 
+
+            case IntegratorType::RUNGE_KUTTA_2:
             {
                auto k1 = dynamics_continuous(x, u, p);
                auto k2 = dynamics_continuous<T>(x + k1 * (0.5 * dt), u, p);
@@ -101,7 +101,7 @@ struct DoubleIntegrator3DRegressionModel {
                 return x_next;
             }
 
-            case IntegratorType::RK2_IMPLICIT:
+            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 // Implicit Midpoint: k = f(x + 0.5*dt*k). x_next = x + dt*k
                 MSVec<T, NX> k = dynamics_continuous(x, u, p); // Guess k0
@@ -162,8 +162,8 @@ struct DoubleIntegrator3DRegressionModel {
                 kp.B(5,2) = dt;
                 break;
             }
-            case IntegratorType::RK2_EXPLICIT:
-            case IntegratorType::RK2_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_2:
+            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 T tmp_d0 = ax*dt;
                 T tmp_d1 = ay*dt;
@@ -194,8 +194,8 @@ struct DoubleIntegrator3DRegressionModel {
                 kp.B(5,2) = dt;
                 break;
             }
-            case IntegratorType::RK4_EXPLICIT:
-            case IntegratorType::RK4_IMPLICIT:
+            case IntegratorType::RUNGE_KUTTA_4:
+            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                 T tmp_d0 = 3.0*dt;
                 T tmp_d1 = 0.16666666666666666*dt;
@@ -444,15 +444,15 @@ template<typename T>
     }
 
     // --- 5. Sparse Kernels (Generated) ---
-    
+
     // --- 6. Fused Riccati Kernel (Generated) ---
     // Updates kp.Q_bar, R_bar, H_bar, q_bar, r_bar in one go.
     // Uses Vxx, Vx from next step.
     template<typename T>
     static void compute_fused_riccati_step(
-        const MSMat<T, NX, NX>& Vxx, 
+        const MSMat<T, NX, NX>& Vxx,
         const MSVec<T, NX>& Vx,
-        KnotPoint<T,NX,NU,NC,NP>& kp) 
+        KnotPoint<T,NX,NU,NC,NP>& kp)
     {
         T P_0_0 = Vxx(0,0);
         T P_0_1 = Vxx(0,1);
@@ -606,6 +606,6 @@ template<typename T>
         kp.R_bar(2,1) = kp.R_bar(1,2);
 
     }
-    
+
 };
 }
