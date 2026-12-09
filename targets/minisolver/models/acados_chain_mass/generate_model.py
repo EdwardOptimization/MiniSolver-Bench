@@ -74,7 +74,7 @@ class _Norm3(sp.Function):
 
     def _ccode(self, printer):
         a, b, c = (printer._print(arg) for arg in self.args)
-        return f"sqrt({a}*{a} + {b}*{b} + {c}*{c} + {_NORM_EPS})"
+        return f"sqrt(({a})*({a}) + ({b})*({b}) + ({c})*({c}) + {_NORM_EPS})"
 
     # Make sp.ccode dispatch to our custom printer method
     def _sympystr(self, printer):
@@ -91,7 +91,7 @@ _orig_ccode = C99CodePrinter._print_Function
 def _ccode_with_norm3(self, expr):
     if isinstance(expr, _Norm3):
         a, b, c = (self._print(arg) for arg in expr.args)
-        return f"sqrt({a}*{a} + {b}*{b} + {c}*{c} + {_NORM_EPS})"
+        return f"sqrt(({a})*({a}) + ({b})*({b}) + ({c})*({c}) + {_NORM_EPS})"
     return _orig_ccode(self, expr)
 
 

@@ -1,13 +1,12 @@
 #pragma once
+#include "minisolver/core/error_policy.h"
 #include "minisolver/core/types.h"
 #include "minisolver/core/solver_options.h"
 #include "minisolver/matrix/matrix_defs.h"
 #include "minisolver/integrator/numerical_jacobian.h"
 #include <cstdint>
 #include <cmath>
-#include <string>
 #include <array>
-#include <stdexcept>
 
 namespace minisolver {
 
@@ -18,7 +17,7 @@ struct KinematicBicycleTrackModel {
     static const int NC=10;
     static const int NP=10;
 
-    static constexpr std::uint64_t model_fingerprint = 0x46840bd8da735830ull;
+    static constexpr std::uint64_t model_fingerprint = 0x16c07907992b575aull;
 
     static constexpr IntegratorType generated_integrator = IntegratorType::RUNGE_KUTTA_4;
 
@@ -28,7 +27,7 @@ struct KinematicBicycleTrackModel {
     static constexpr bool any_l2_constraints = false;
 
 
-    // --- Name Arrays (for Map Construction) ---
+    // --- Name Arrays ---
     static constexpr std::array<const char*, NX> state_names = {
         "x",
         "y",
@@ -140,27 +139,12 @@ struct KinematicBicycleTrackModel {
             }
 
             case IntegratorType::EULER_IMPLICIT:
-            {
-                // Simple Fixed-Point Iteration for x_next = x + f(x_next, u) * dt
-                MSVec<T, NX> x_next = x_in; // Guess
-                for(int i=0; i<5; ++i) {
-                    x_next = x_in + dynamics_continuous(x_next, u_in, p_in) * dt;
-                }
-                return x_next;
-            }
-
             case IntegratorType::GAUSS_LEGENDRE_2:
-            {
-                // Implicit Midpoint: k = f(x + 0.5*dt*k). x_next = x + dt*k
-                MSVec<T, NX> k = dynamics_continuous(x_in, u_in, p_in); // Guess k0
-                for(int i=0; i<5; ++i) {
-                    k = dynamics_continuous<T>(x_in + k * (0.5 * dt), u_in, p_in);
-                }
-                return x_in + k * dt;
-            }
+            case IntegratorType::GAUSS_LEGENDRE_4:
+                detail::reject_invalid_argument(
+                    "Implicit integrators require minisolver::detail::dispatch_integrate");
 
             case IntegratorType::RUNGE_KUTTA_4:
-            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                auto k1 = dynamics_continuous(x_in, u_in, p_in);
                auto k2 = dynamics_continuous<T>(x_in + k1 * (0.5 * dt), u_in, p_in);
@@ -170,9 +154,10 @@ struct KinematicBicycleTrackModel {
             }
 
             case IntegratorType::DISCRETE:
-                throw std::invalid_argument("DISCRETE integrator requires Next(state) dynamics");
+                detail::reject_invalid_argument(
+                    "DISCRETE integrator requires Next(state) dynamics");
         }
-        throw std::invalid_argument("Unsupported integrator type");
+        detail::reject_invalid_argument("Unsupported integrator type");
 
     }
 
@@ -190,7 +175,6 @@ struct KinematicBicycleTrackModel {
 
         switch(type) {
             case IntegratorType::EULER_EXPLICIT:
-            case IntegratorType::EULER_IMPLICIT:
             {
                 T tmp_d0 = dt*cos(psi);
                 T tmp_d1 = tmp_d0*v;
@@ -223,70 +207,65 @@ struct KinematicBicycleTrackModel {
                 kp.B.setZero();
                 kp.B(3,0) = dt;
                 kp.B(4,1) = dt;
-                break;
+                return;
             }
             case IntegratorType::RUNGE_KUTTA_2:
-            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 T tmp_d0 = a*dt;
                 T tmp_d1 = 0.5*tmp_d0 + v;
                 T tmp_d2 = tan(delta);
                 T tmp_d3 = 1.0/wheelbase;
                 T tmp_d4 = dt*tmp_d3;
-                T tmp_d5 = tmp_d1*tmp_d4;
-                T tmp_d6 = psi + 0.5*tmp_d2*tmp_d5;
-                T tmp_d7 = cos(tmp_d6);
-                T tmp_d8 = dt*tmp_d1*tmp_d7;
-                T tmp_d9 = sin(tmp_d6);
-                T tmp_d10 = dt*tmp_d9;
-                T tmp_d11 = tmp_d1*tmp_d10;
-                T tmp_d12 = delta_rate*dt;
-                T tmp_d13 = tan(delta + 0.5*tmp_d12);
-                T tmp_d14 = tmp_d13*tmp_d4;
-                T tmp_d15 = pow(dt, 2);
-                T tmp_d16 = 0.5*tmp_d15;
-                T tmp_d17 = tmp_d16*tmp_d9;
-                T tmp_d18 = tmp_d17*tmp_d3;
-                T tmp_d19 = tmp_d1*tmp_d2;
-                T tmp_d20 = pow(tmp_d1, 2)*(pow(tmp_d2, 2) + 1);
-                T tmp_d21 = tmp_d16*tmp_d3*tmp_d7;
-                T tmp_d22 = pow(tmp_d13, 2) + 1;
-                T tmp_d23 = 0.25*pow(dt, 3)*tmp_d19*tmp_d3;
-                T tmp_d24 = tmp_d16*tmp_d3;
-                kp.f_resid(0) = tmp_d8 + x;
-                kp.f_resid(1) = tmp_d11 + y;
-                kp.f_resid(2) = psi + tmp_d1*tmp_d14;
+                T tmp_d5 = psi + 0.5*tmp_d2*tmp_d4*v;
+                T tmp_d6 = cos(tmp_d5);
+                T tmp_d7 = dt*tmp_d1*tmp_d6;
+                T tmp_d8 = sin(tmp_d5);
+                T tmp_d9 = dt*tmp_d8;
+                T tmp_d10 = tmp_d1*tmp_d9;
+                T tmp_d11 = delta_rate*dt;
+                T tmp_d12 = tan(delta + 0.5*tmp_d11);
+                T tmp_d13 = tmp_d12*tmp_d4;
+                T tmp_d14 = 0.5*pow(dt, 2);
+                T tmp_d15 = tmp_d14*tmp_d8;
+                T tmp_d16 = tmp_d1*tmp_d3;
+                T tmp_d17 = tmp_d16*tmp_d2;
+                T tmp_d18 = tmp_d16*v*(pow(tmp_d2, 2) + 1);
+                T tmp_d19 = tmp_d14*tmp_d6;
+                T tmp_d20 = tmp_d1*(pow(tmp_d12, 2) + 1);
+                T tmp_d21 = tmp_d14*tmp_d3;
+                kp.f_resid(0) = tmp_d7 + x;
+                kp.f_resid(1) = tmp_d10 + y;
+                kp.f_resid(2) = psi + tmp_d1*tmp_d13;
                 kp.f_resid(3) = tmp_d0 + v;
-                kp.f_resid(4) = delta + tmp_d12;
+                kp.f_resid(4) = delta + tmp_d11;
 
                 // Clear dynamics Jacobian A; nonzero entries are assigned below.
                 kp.A.setZero();
                 kp.A(0,0) = 1;
-                kp.A(0,2) = -tmp_d11;
-                kp.A(0,3) = dt*tmp_d7 - tmp_d18*tmp_d19;
-                kp.A(0,4) = -tmp_d18*tmp_d20;
+                kp.A(0,2) = -tmp_d10;
+                kp.A(0,3) = dt*tmp_d6 - tmp_d15*tmp_d17;
+                kp.A(0,4) = -tmp_d15*tmp_d18;
                 kp.A(1,1) = 1;
-                kp.A(1,2) = tmp_d8;
-                kp.A(1,3) = tmp_d10 + tmp_d19*tmp_d21;
-                kp.A(1,4) = tmp_d20*tmp_d21;
+                kp.A(1,2) = tmp_d7;
+                kp.A(1,3) = tmp_d17*tmp_d19 + tmp_d9;
+                kp.A(1,4) = tmp_d18*tmp_d19;
                 kp.A(2,2) = 1;
-                kp.A(2,3) = tmp_d14;
-                kp.A(2,4) = tmp_d22*tmp_d5;
+                kp.A(2,3) = tmp_d13;
+                kp.A(2,4) = tmp_d20*tmp_d4;
                 kp.A(3,3) = 1;
                 kp.A(4,4) = 1;
 
                 // Clear dynamics Jacobian B; nonzero entries are assigned below.
                 kp.B.setZero();
-                kp.B(0,0) = 0.5*tmp_d15*tmp_d7 - tmp_d23*tmp_d9;
-                kp.B(1,0) = tmp_d17 + tmp_d23*tmp_d7;
-                kp.B(2,0) = tmp_d13*tmp_d24;
-                kp.B(2,1) = tmp_d1*tmp_d22*tmp_d24;
+                kp.B(0,0) = tmp_d19;
+                kp.B(1,0) = tmp_d15;
+                kp.B(2,0) = tmp_d12*tmp_d21;
+                kp.B(2,1) = tmp_d20*tmp_d21;
                 kp.B(3,0) = dt;
                 kp.B(4,1) = dt;
-                break;
+                return;
             }
             case IntegratorType::RUNGE_KUTTA_4:
-            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                 T tmp_d0 = cos(psi);
                 T tmp_d1 = a*dt;
@@ -294,99 +273,96 @@ struct KinematicBicycleTrackModel {
                 T tmp_d3 = tan(delta);
                 T tmp_d4 = 1.0/wheelbase;
                 T tmp_d5 = tmp_d3*tmp_d4;
-                T tmp_d6 = tmp_d2*tmp_d5;
-                T tmp_d7 = 0.5*tmp_d6;
-                T tmp_d8 = dt*tmp_d7 + psi;
-                T tmp_d9 = cos(tmp_d8);
-                T tmp_d10 = 2*tmp_d9;
-                T tmp_d11 = tmp_d1 + v;
-                T tmp_d12 = 1.5*tmp_d1 + v;
-                T tmp_d13 = delta_rate*dt;
-                T tmp_d14 = tan(delta + 0.5*tmp_d13);
-                T tmp_d15 = tmp_d14*tmp_d4;
-                T tmp_d16 = dt*tmp_d15;
-                T tmp_d17 = psi + tmp_d12*tmp_d16;
-                T tmp_d18 = cos(tmp_d17);
-                T tmp_d19 = tmp_d11*tmp_d18;
-                T tmp_d20 = 1.0*tmp_d1 + v;
-                T tmp_d21 = 0.5*tmp_d20;
-                T tmp_d22 = psi + tmp_d16*tmp_d21;
-                T tmp_d23 = cos(tmp_d22);
-                T tmp_d24 = 2*tmp_d23;
-                T tmp_d25 = 0.16666666666666666*dt;
-                T tmp_d26 = tmp_d25*(tmp_d0*v + tmp_d10*tmp_d2 + tmp_d19 + tmp_d2*tmp_d24);
-                T tmp_d27 = sin(psi);
-                T tmp_d28 = sin(tmp_d8);
-                T tmp_d29 = 2*tmp_d28;
-                T tmp_d30 = sin(tmp_d17);
-                T tmp_d31 = tmp_d11*tmp_d30;
-                T tmp_d32 = sin(tmp_d22);
-                T tmp_d33 = 2*tmp_d32;
-                T tmp_d34 = tmp_d2*tmp_d29 + tmp_d2*tmp_d33 + tmp_d27*v + tmp_d31;
-                T tmp_d35 = tan(delta + tmp_d13);
-                T tmp_d36 = tmp_d35*tmp_d4;
-                T tmp_d37 = 4*tmp_d15;
-                T tmp_d38 = 1.0*dt;
-                T tmp_d39 = tmp_d28*tmp_d38;
-                T tmp_d40 = tmp_d32*tmp_d38;
-                T tmp_d41 = tmp_d15*tmp_d2;
-                T tmp_d42 = tmp_d4*(pow(tmp_d3, 2) + 1);
+                T tmp_d6 = tmp_d5*v;
+                T tmp_d7 = 0.5*dt*tmp_d6 + psi;
+                T tmp_d8 = cos(tmp_d7);
+                T tmp_d9 = 2*tmp_d8;
+                T tmp_d10 = tmp_d1 + v;
+                T tmp_d11 = delta_rate*dt;
+                T tmp_d12 = tan(delta + 0.5*tmp_d11);
+                T tmp_d13 = tmp_d12*tmp_d4;
+                T tmp_d14 = dt*tmp_d13;
+                T tmp_d15 = tmp_d14*tmp_d2;
+                T tmp_d16 = psi + tmp_d15;
+                T tmp_d17 = cos(tmp_d16);
+                T tmp_d18 = tmp_d10*tmp_d17;
+                T tmp_d19 = psi + 0.5*tmp_d15;
+                T tmp_d20 = cos(tmp_d19);
+                T tmp_d21 = 2*tmp_d20;
+                T tmp_d22 = 0.16666666666666666*dt;
+                T tmp_d23 = tmp_d22*(tmp_d0*v + tmp_d18 + tmp_d2*tmp_d21 + tmp_d2*tmp_d9);
+                T tmp_d24 = sin(psi);
+                T tmp_d25 = sin(tmp_d7);
+                T tmp_d26 = 2*tmp_d25;
+                T tmp_d27 = sin(tmp_d16);
+                T tmp_d28 = tmp_d10*tmp_d27;
+                T tmp_d29 = sin(tmp_d19);
+                T tmp_d30 = 2*tmp_d29;
+                T tmp_d31 = tmp_d2*tmp_d26 + tmp_d2*tmp_d30 + tmp_d24*v + tmp_d28;
+                T tmp_d32 = tan(delta + tmp_d11);
+                T tmp_d33 = tmp_d32*tmp_d4;
+                T tmp_d34 = 4*tmp_d13;
+                T tmp_d35 = 1.0*dt;
+                T tmp_d36 = tmp_d25*tmp_d35;
+                T tmp_d37 = tmp_d2*tmp_d5;
+                T tmp_d38 = tmp_d29*tmp_d35;
+                T tmp_d39 = tmp_d13*tmp_d2;
+                T tmp_d40 = tmp_d4*v*(pow(tmp_d3, 2) + 1);
+                T tmp_d41 = tmp_d2*tmp_d40;
+                T tmp_d42 = tmp_d4*(pow(tmp_d12, 2) + 1);
                 T tmp_d43 = pow(tmp_d2, 2)*tmp_d42;
-                T tmp_d44 = tmp_d4*(pow(tmp_d14, 2) + 1);
-                T tmp_d45 = tmp_d12*tmp_d44;
-                T tmp_d46 = dt*tmp_d45;
-                T tmp_d47 = tmp_d2*tmp_d44;
-                T tmp_d48 = tmp_d20*tmp_d47;
-                T tmp_d49 = tmp_d38*tmp_d9;
-                T tmp_d50 = tmp_d23*tmp_d38;
-                T tmp_d51 = tmp_d11*tmp_d4*(pow(tmp_d35, 2) + 1);
-                T tmp_d52 = pow(dt, 2);
-                T tmp_d53 = tmp_d52*tmp_d7;
-                T tmp_d54 = tmp_d31*tmp_d52;
-                T tmp_d55 = 1.5*tmp_d15;
-                T tmp_d56 = tmp_d32*tmp_d52;
-                T tmp_d57 = 1.0*tmp_d41;
-                T tmp_d58 = 0.5*tmp_d45;
-                T tmp_d59 = tmp_d21*tmp_d47;
-                T tmp_d60 = tmp_d19*tmp_d52;
-                T tmp_d61 = tmp_d23*tmp_d52;
-                kp.f_resid(0) = tmp_d26 + x;
-                kp.f_resid(1) = tmp_d25*tmp_d34 + y;
-                kp.f_resid(2) = psi + tmp_d25*(tmp_d11*tmp_d36 + tmp_d2*tmp_d37 + tmp_d5*v);
-                kp.f_resid(3) = tmp_d20;
-                kp.f_resid(4) = delta + 1.0*tmp_d13;
+                T tmp_d44 = tmp_d2*tmp_d42;
+                T tmp_d45 = dt*tmp_d44;
+                T tmp_d46 = tmp_d35*tmp_d8;
+                T tmp_d47 = tmp_d20*tmp_d35;
+                T tmp_d48 = tmp_d10*tmp_d4*(pow(tmp_d32, 2) + 1);
+                T tmp_d49 = 0.5*pow(dt, 2);
+                T tmp_d50 = tmp_d13*tmp_d49;
+                T tmp_d51 = tmp_d29*tmp_d49;
+                T tmp_d52 = tmp_d44*tmp_d49;
+                T tmp_d53 = tmp_d20*tmp_d49;
+                kp.f_resid(0) = tmp_d23 + x;
+                kp.f_resid(1) = tmp_d22*tmp_d31 + y;
+                kp.f_resid(2) = psi + tmp_d22*(tmp_d10*tmp_d33 + tmp_d2*tmp_d34 + tmp_d6);
+                kp.f_resid(3) = 1.0*tmp_d1 + v;
+                kp.f_resid(4) = delta + 1.0*tmp_d11;
 
                 // Clear dynamics Jacobian A; nonzero entries are assigned below.
                 kp.A.setZero();
                 kp.A(0,0) = 1;
-                kp.A(0,2) = -tmp_d25*tmp_d34;
-                kp.A(0,3) = tmp_d25*(tmp_d0 + tmp_d10 - tmp_d16*tmp_d31 + tmp_d18 + tmp_d24 - tmp_d39*tmp_d6 - tmp_d40*tmp_d41);
-                kp.A(0,4) = tmp_d25*(-tmp_d31*tmp_d46 - tmp_d39*tmp_d43 - tmp_d40*tmp_d48);
+                kp.A(0,2) = -tmp_d22*tmp_d31;
+                kp.A(0,3) = tmp_d22*(tmp_d0 - tmp_d14*tmp_d28 + tmp_d17 + tmp_d21 - tmp_d36*tmp_d37 - tmp_d38*tmp_d39 + tmp_d9);
+                kp.A(0,4) = tmp_d22*(-tmp_d28*tmp_d45 - tmp_d36*tmp_d41 - tmp_d38*tmp_d43);
                 kp.A(1,1) = 1;
-                kp.A(1,2) = tmp_d26;
-                kp.A(1,3) = tmp_d25*(tmp_d16*tmp_d19 + tmp_d27 + tmp_d29 + tmp_d30 + tmp_d33 + tmp_d41*tmp_d50 + tmp_d49*tmp_d6);
-                kp.A(1,4) = tmp_d25*(tmp_d19*tmp_d46 + tmp_d43*tmp_d49 + tmp_d48*tmp_d50);
+                kp.A(1,2) = tmp_d23;
+                kp.A(1,3) = tmp_d22*(tmp_d14*tmp_d18 + tmp_d24 + tmp_d26 + tmp_d27 + tmp_d30 + tmp_d37*tmp_d46 + tmp_d39*tmp_d47);
+                kp.A(1,4) = tmp_d22*(tmp_d18*tmp_d45 + tmp_d41*tmp_d46 + tmp_d43*tmp_d47);
                 kp.A(2,2) = 1;
-                kp.A(2,3) = tmp_d25*(tmp_d36 + tmp_d37 + tmp_d5);
-                kp.A(2,4) = tmp_d25*(tmp_d42*v + 4*tmp_d47 + tmp_d51);
+                kp.A(2,3) = tmp_d22*(tmp_d33 + tmp_d34 + tmp_d5);
+                kp.A(2,4) = tmp_d22*(tmp_d40 + 4*tmp_d44 + tmp_d48);
                 kp.A(3,3) = 1;
                 kp.A(4,4) = 1;
 
                 // Clear dynamics Jacobian B; nonzero entries are assigned below.
                 kp.B.setZero();
-                kp.B(0,0) = tmp_d25*(dt*tmp_d18 + 1.0*dt*tmp_d23 + 1.0*dt*tmp_d9 - tmp_d28*tmp_d53 - tmp_d54*tmp_d55 - tmp_d56*tmp_d57);
-                kp.B(0,1) = tmp_d25*(-tmp_d54*tmp_d58 - tmp_d56*tmp_d59);
-                kp.B(1,0) = tmp_d25*(dt*tmp_d30 + tmp_d39 + tmp_d40 + tmp_d53*tmp_d9 + tmp_d55*tmp_d60 + tmp_d57*tmp_d61);
-                kp.B(1,1) = tmp_d25*(tmp_d58*tmp_d60 + tmp_d59*tmp_d61);
-                kp.B(2,0) = tmp_d25*(dt*tmp_d36 + 2.0*tmp_d16);
-                kp.B(2,1) = tmp_d25*(2.0*dt*tmp_d47 + dt*tmp_d51);
-                kp.B(3,0) = tmp_d38;
-                kp.B(4,1) = tmp_d38;
-                break;
+                kp.B(0,0) = tmp_d22*(dt*tmp_d17 - tmp_d28*tmp_d50 - tmp_d39*tmp_d51 + tmp_d46 + tmp_d47);
+                kp.B(0,1) = tmp_d22*(-tmp_d28*tmp_d52 - tmp_d43*tmp_d51);
+                kp.B(1,0) = tmp_d22*(dt*tmp_d27 + tmp_d18*tmp_d50 + tmp_d36 + tmp_d38 + tmp_d39*tmp_d53);
+                kp.B(1,1) = tmp_d22*(tmp_d18*tmp_d52 + tmp_d43*tmp_d53);
+                kp.B(2,0) = tmp_d22*(dt*tmp_d33 + 2.0*tmp_d14);
+                kp.B(2,1) = tmp_d22*(dt*tmp_d48 + 2.0*tmp_d45);
+                kp.B(3,0) = tmp_d35;
+                kp.B(4,1) = tmp_d35;
+                return;
             }
+            case IntegratorType::EULER_IMPLICIT:
+            case IntegratorType::GAUSS_LEGENDRE_2:
+            case IntegratorType::GAUSS_LEGENDRE_4:
+                detail::reject_invalid_argument("Implicit integrators require minisolver::detail::dispatch_compute_dynamics");
             case IntegratorType::DISCRETE:
-                throw std::invalid_argument("DISCRETE integrator requires Next(state) dynamics");
+                detail::reject_invalid_argument("DISCRETE integrator requires Next(state) dynamics");
         }
+        detail::reject_invalid_argument("Unsupported integrator type");
     }
 
     // --- 1.5 Update Soft Constraint Weights ---

@@ -24,36 +24,36 @@ These cases currently provide usable same-condition cross-solver comparisons und
 
 | Case | Backend | Contract | Requested Steps | Observed Steps | Success | Avg Iterations | Avg SQP Iterations | Median ms | P95 ms | Max ms | Avg Tracking Error | Max Constraint Violation |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `data_driven_mpc_lemniscate_tracking` | `minisolver` | comparable | 500 | 500 | 1 | 3.14 | - | 0.05203 | 0.097895 | 0.192647 | 0.10448 | 0 |
-| `data_driven_mpc_lemniscate_tracking` | `minisolver_native` | comparable | 500 | 500 | 1 | 3.152 | - | 0.043341 | 0.081782 | 0.121281 | 0.10448 | 0 |
-| `data_driven_mpc_lemniscate_tracking` | `minisolver_speed` | comparable | 500 | 500 | 1 | 1 | - | 0.01921 | 0.0194514 | 0.047801 | 0.104542 | 0 |
+| `data_driven_mpc_lemniscate_tracking` | `minisolver` | comparable | 500 | 500 | 1 | 3.03 | - | 0.049462 | 0.0759451 | 0.134105 | 0.10448 | 0 |
+| `data_driven_mpc_lemniscate_tracking` | `minisolver_native` | comparable | 500 | 500 | 1 | 3.032 | - | 0.0405415 | 0.0653535 | 0.653463 | 0.10448 | 0 |
+| `data_driven_mpc_lemniscate_tracking` | `minisolver_speed` | comparable | 500 | 500 | 1 | 1 | - | 0.01796 | 0.02033 | 0.066582 | 0.104542 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `acados` | comparable | 500 | 500 | 1 | 2.54 | 1 | 0.063951 | 0.0986925 | 0.179833 | 0.0951679 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `acados_tuned` | comparable | 500 | 500 | 1 | 2.568 | 1 | 0.045015 | 0.0606814 | 0.154052 | 0.0951722 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `acados_sqp` | comparable | 500 | 500 | 1 | 2.54 | 1 | 0.0874864 | 0.137135 | 0.187522 | 0.0951679 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `casadi` | comparable | 500 | 500 | 1 | 1.002 | - | 6.01327 | 7.34338 | 12.179 | 0.10448 | 1.77636e-15 |
 | `data_driven_mpc_lemniscate_tracking` | `clarabel` | comparable | 500 | 500 | 1 | 7.452 | - | 0.326664 | 0.504898 | 0.592107 | 0.10448 | 0 |
 | `data_driven_mpc_lemniscate_tracking` | `altro` | comparable | 500 | 500 | 0.388 | 2.27835 | - | 9.42932 | 9.71721 | 13.6595 | 195.26 | 3.53392e-05 |
-| `data_driven_mpc_loop_tracking` | `minisolver` | comparable | 500 | 500 | 1 | 2.644 | - | 0.0485855 | 0.05431 | 0.093921 | 0.0273858 | 0 |
-| `data_driven_mpc_loop_tracking` | `minisolver_native` | comparable | 500 | 500 | 1 | 2.644 | - | 0.04344 | 0.0466315 | 0.082431 | 0.0273858 | 0 |
-| `data_driven_mpc_loop_tracking` | `minisolver_speed` | comparable | 500 | 500 | 1 | 1 | - | 0.019121 | 0.01935 | 0.048501 | 0.0273885 | 0 |
+| `data_driven_mpc_loop_tracking` | `minisolver` | comparable | 500 | 500 | 1 | 2.644 | - | 0.05008 | 0.0646345 | 0.104497 | 0.0273858 | 0 |
+| `data_driven_mpc_loop_tracking` | `minisolver_native` | comparable | 500 | 500 | 1 | 2.644 | - | 0.039301 | 0.0516645 | 0.081553 | 0.0273858 | 0 |
+| `data_driven_mpc_loop_tracking` | `minisolver_speed` | comparable | 500 | 500 | 1 | 1 | - | 0.017911 | 0.0188825 | 0.052916 | 0.0273885 | 0 |
 | `data_driven_mpc_loop_tracking` | `acados` | comparable | 500 | 500 | 1 | 2.078 | 1 | 0.063881 | 0.080922 | 0.195982 | 0.0214657 | 0 |
 | `data_driven_mpc_loop_tracking` | `acados_tuned` | comparable | 500 | 500 | 1 | 2.07 | 1 | 0.044551 | 0.0501235 | 0.145091 | 0.0214656 | 0 |
 | `data_driven_mpc_loop_tracking` | `acados_sqp` | comparable | 500 | 500 | 1 | 2.078 | 1 | 0.087091 | 0.108361 | 0.253083 | 0.0214657 | 0 |
 | `data_driven_mpc_loop_tracking` | `casadi` | comparable | 500 | 500 | 1 | 1 | - | 6.03558 | 6.10692 | 7.21056 | 0.0273858 | 0 |
 | `data_driven_mpc_loop_tracking` | `clarabel` | comparable | 500 | 500 | 1 | 6.596 | - | 0.309244 | 0.39291 | 0.428415 | 0.0273858 | 0 |
 | `data_driven_mpc_loop_tracking` | `altro` | comparable | 500 | 500 | 1 | 2 | - | 0.144421 | 0.165051 | 0.269874 | 0.0273858 | 0 |
-| `nonlinear_mpcc_fssim_following` | `minisolver` | comparable | 1200 | 1200 | 1 | 2.10167 | - | 0.118526 | 0.151582 | 0.337953 | 0.00106131 | 0 |
-| `nonlinear_mpcc_fssim_following` | `minisolver_native` | comparable | 1200 | 1200 | 1 | 2.10167 | - | 0.107851 | 0.139059 | 0.316274 | 0.00106131 | 0 |
-| `nonlinear_mpcc_fssim_following` | `minisolver_speed` | comparable | 1200 | 1200 | 1 | 1.06583 | - | 0.072156 | 0.118236 | 0.293303 | 0.00106133 | 0 |
+| `nonlinear_mpcc_fssim_following` | `minisolver` | comparable | 1200 | 1200 | 1 | 2.1025 | - | 0.160399 | 0.22646 | 0.493052 | 0.00106134 | 0 |
+| `nonlinear_mpcc_fssim_following` | `minisolver_native` | comparable | 1200 | 1200 | 1 | 2.1025 | - | 0.109761 | 0.157527 | 0.362795 | 0.00106134 | 0 |
+| `nonlinear_mpcc_fssim_following` | `minisolver_speed` | comparable | 1200 | 1200 | 1 | 1.06583 | - | 0.089543 | 0.139068 | 0.330391 | 0.00106136 | 0 |
 | `nonlinear_mpcc_fssim_following` | `acados` | comparable | 1200 | 1200 | 0.999 | 5.58966 | 1 | 0.36434 | 0.410245 | 0.758859 | 0.00110226 | 0 |
 | `nonlinear_mpcc_fssim_following` | `acados_tuned` | comparable | 1200 | 1200 | 0.999 | 3.11593 | 1 | 0.126196 | 0.161687 | 0.275384 | 0.00110225 | 0 |
 | `nonlinear_mpcc_fssim_following` | `acados_sqp` | comparable | 1200 | 1200 | 1 | 5.90333 | 1.0525 | 0.405945 | 0.770262 | 0.931571 | 0.0010614 | 0 |
 | `nonlinear_mpcc_fssim_following` | `casadi` | comparable | 1200 | 1200 | 0.969 | 1.42734 | - | 0.634703 | 138.899 | 4587.83 | 0.265533 | 0 |
 | `nonlinear_mpcc_fssim_following` | `clarabel` | unsupported | 1200 | - | - | - | - | - | - | - | - | - |
 | `nonlinear_mpcc_fssim_following` | `altro` | unsupported | 1200 | - | - | - | - | - | - | - | - | - |
-| `nonlinear_mpcc_porto_following` | `minisolver` | comparable | 600 | 600 | 1 | 2.32833 | - | 0.100701 | 0.128779 | 0.308373 | 0.00208937 | 0 |
-| `nonlinear_mpcc_porto_following` | `minisolver_native` | comparable | 600 | 600 | 1 | 2.32833 | - | 0.092846 | 0.118877 | 0.251493 | 0.00208937 | 0 |
-| `nonlinear_mpcc_porto_following` | `minisolver_speed` | comparable | 600 | 600 | 1 | 1.18667 | - | 0.0610105 | 0.100274 | 0.257412 | 0.00208939 | 0 |
+| `nonlinear_mpcc_porto_following` | `minisolver` | comparable | 600 | 600 | 1 | 2.32833 | - | 0.113554 | 0.174925 | 0.348722 | 0.00208961 | 0 |
+| `nonlinear_mpcc_porto_following` | `minisolver_native` | comparable | 600 | 600 | 1 | 2.32833 | - | 0.093422 | 0.135444 | 0.538015 | 0.00208961 | 0 |
+| `nonlinear_mpcc_porto_following` | `minisolver_speed` | comparable | 600 | 600 | 1 | 1.18667 | - | 0.0585465 | 0.103428 | 0.276467 | 0.00208963 | 0 |
 | `nonlinear_mpcc_porto_following` | `acados` | comparable | 600 | 600 | 0.998 | 6.03172 | 1 | 0.311229 | 0.358031 | 0.637907 | 0.00216734 | 0 |
 | `nonlinear_mpcc_porto_following` | `acados_tuned` | comparable | 600 | 600 | 0.998 | 3.3222 | 1 | 0.106471 | 0.144644 | 1.81945 | 0.0021669 | 0 |
 | `nonlinear_mpcc_porto_following` | `acados_sqp` | comparable | 600 | 600 | 1 | 7.64667 | 1.26833 | 0.36701 | 0.694369 | 0.81313 | 0.00209014 | 0 |
@@ -67,9 +67,9 @@ These cases currently provide usable same-condition cross-solver comparisons und
 
 | Case | Backend | Contract | Requested Steps | Observed Steps | Success | Avg Iterations | Avg SQP Iterations | Median ms | P95 ms | Max ms | Avg Tracking Error | Max Constraint Violation |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `mpcc_track_following` | `minisolver` | comparable | 400 | 400 | 1 | 2.915 | - | 0.101661 | 0.13891 | 0.225912 | 0.0100655 | 0 |
-| `mpcc_track_following` | `minisolver_native` | comparable | 400 | 400 | 1 | 2.915 | - | 0.102197 | 0.138048 | 0.210312 | 0.0100655 | 0 |
-| `mpcc_track_following` | `minisolver_speed` | comparable | 400 | 400 | 1 | 1.46 | - | 0.0528155 | 0.086852 | 0.216782 | 0.0100654 | 0 |
+| `mpcc_track_following` | `minisolver` | comparable | 400 | 400 | 1 | 2.86 | - | 0.106989 | 0.157014 | 0.223018 | 0.0100757 | 0 |
+| `mpcc_track_following` | `minisolver_native` | comparable | 400 | 400 | 1 | 2.86 | - | 0.122224 | 0.192256 | 0.258466 | 0.0100757 | 0 |
+| `mpcc_track_following` | `minisolver_speed` | comparable | 400 | 400 | 1 | 1.46 | - | 0.0501715 | 0.096138 | 0.206663 | 0.0100757 | 0 |
 | `mpcc_track_following` | `acados` | comparable | 400 | 400 | 0.998 | 7.03008 | 1 | 0.287478 | 0.324008 | 0.369775 | 0.0100741 | 0 |
 | `mpcc_track_following` | `acados_tuned` | comparable | 400 | 400 | 0.998 | 4.20802 | 1 | 0.0983865 | 0.12406 | 0.284944 | 0.0100726 | 0 |
 | `mpcc_track_following` | `acados_sqp` | comparable | 400 | 400 | 1 | 12.8425 | 1.83 | 0.593323 | 0.934811 | 1.19007 | 0.0100745 | 0 |

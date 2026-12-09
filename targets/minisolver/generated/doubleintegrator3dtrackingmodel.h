@@ -1,13 +1,12 @@
 #pragma once
+#include "minisolver/core/error_policy.h"
 #include "minisolver/core/types.h"
 #include "minisolver/core/solver_options.h"
 #include "minisolver/matrix/matrix_defs.h"
 #include "minisolver/integrator/numerical_jacobian.h"
 #include <cstdint>
 #include <cmath>
-#include <string>
 #include <array>
-#include <stdexcept>
 
 namespace minisolver {
 
@@ -18,7 +17,7 @@ struct DoubleIntegrator3DTrackingModel {
     static const int NC=6;
     static const int NP=6;
 
-    static constexpr std::uint64_t model_fingerprint = 0x9f664c9e7d7936cbull;
+    static constexpr std::uint64_t model_fingerprint = 0x875fb93897b96f7dull;
 
     static constexpr IntegratorType generated_integrator = IntegratorType::RUNGE_KUTTA_4;
 
@@ -28,7 +27,7 @@ struct DoubleIntegrator3DTrackingModel {
     static constexpr bool any_l2_constraints = false;
 
 
-    // --- Name Arrays (for Map Construction) ---
+    // --- Name Arrays ---
     static constexpr std::array<const char*, NX> state_names = {
         "x",
         "y",
@@ -132,27 +131,12 @@ struct DoubleIntegrator3DTrackingModel {
             }
 
             case IntegratorType::EULER_IMPLICIT:
-            {
-                // Simple Fixed-Point Iteration for x_next = x + f(x_next, u) * dt
-                MSVec<T, NX> x_next = x_in; // Guess
-                for(int i=0; i<5; ++i) {
-                    x_next = x_in + dynamics_continuous(x_next, u_in, p_in) * dt;
-                }
-                return x_next;
-            }
-
             case IntegratorType::GAUSS_LEGENDRE_2:
-            {
-                // Implicit Midpoint: k = f(x + 0.5*dt*k). x_next = x + dt*k
-                MSVec<T, NX> k = dynamics_continuous(x_in, u_in, p_in); // Guess k0
-                for(int i=0; i<5; ++i) {
-                    k = dynamics_continuous<T>(x_in + k * (0.5 * dt), u_in, p_in);
-                }
-                return x_in + k * dt;
-            }
+            case IntegratorType::GAUSS_LEGENDRE_4:
+                detail::reject_invalid_argument(
+                    "Implicit integrators require minisolver::detail::dispatch_integrate");
 
             case IntegratorType::RUNGE_KUTTA_4:
-            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                auto k1 = dynamics_continuous(x_in, u_in, p_in);
                auto k2 = dynamics_continuous<T>(x_in + k1 * (0.5 * dt), u_in, p_in);
@@ -162,9 +146,10 @@ struct DoubleIntegrator3DTrackingModel {
             }
 
             case IntegratorType::DISCRETE:
-                throw std::invalid_argument("DISCRETE integrator requires Next(state) dynamics");
+                detail::reject_invalid_argument(
+                    "DISCRETE integrator requires Next(state) dynamics");
         }
-        throw std::invalid_argument("Unsupported integrator type");
+        detail::reject_invalid_argument("Unsupported integrator type");
 
     }
 
@@ -183,7 +168,6 @@ struct DoubleIntegrator3DTrackingModel {
 
         switch(type) {
             case IntegratorType::EULER_EXPLICIT:
-            case IntegratorType::EULER_IMPLICIT:
             {
                 kp.f_resid(0) = dt*vx + x;
                 kp.f_resid(1) = dt*vy + y;
@@ -209,10 +193,9 @@ struct DoubleIntegrator3DTrackingModel {
                 kp.B(3,0) = dt;
                 kp.B(4,1) = dt;
                 kp.B(5,2) = dt;
-                break;
+                return;
             }
             case IntegratorType::RUNGE_KUTTA_2:
-            case IntegratorType::GAUSS_LEGENDRE_2:
             {
                 T tmp_d0 = ax*dt;
                 T tmp_d1 = ay*dt;
@@ -245,10 +228,9 @@ struct DoubleIntegrator3DTrackingModel {
                 kp.B(3,0) = dt;
                 kp.B(4,1) = dt;
                 kp.B(5,2) = dt;
-                break;
+                return;
             }
             case IntegratorType::RUNGE_KUTTA_4:
-            case IntegratorType::GAUSS_LEGENDRE_4:
             {
                 T tmp_d0 = 3.0*dt;
                 T tmp_d1 = 0.16666666666666666*dt;
@@ -281,11 +263,16 @@ struct DoubleIntegrator3DTrackingModel {
                 kp.B(3,0) = tmp_d2;
                 kp.B(4,1) = tmp_d2;
                 kp.B(5,2) = tmp_d2;
-                break;
+                return;
             }
+            case IntegratorType::EULER_IMPLICIT:
+            case IntegratorType::GAUSS_LEGENDRE_2:
+            case IntegratorType::GAUSS_LEGENDRE_4:
+                detail::reject_invalid_argument("Implicit integrators require minisolver::detail::dispatch_compute_dynamics");
             case IntegratorType::DISCRETE:
-                throw std::invalid_argument("DISCRETE integrator requires Next(state) dynamics");
+                detail::reject_invalid_argument("DISCRETE integrator requires Next(state) dynamics");
         }
+        detail::reject_invalid_argument("Unsupported integrator type");
     }
 
     // --- 1.5 Update Soft Constraint Weights ---

@@ -991,8 +991,9 @@ void apply_race_env_config(SolverConfig& config) {
     }
     if (const char* value = env_value("MINISOLVER_RACE_PROBLEM_SCALING")) {
         const std::string mode(value);
-        config.problem_scaling =
-            mode == "ruiz" ? ProblemScalingMethod::RUIZ_EQUILIBRATION : ProblemScalingMethod::NONE;
+        config.problem_scaling = (mode == "ruiz" || mode == "objective_constraint")
+            ? ProblemScalingMethod::OBJECTIVE_CONSTRAINT_SCALING
+            : ProblemScalingMethod::NONE;
     }
     if (const char* value = env_value("MINISOLVER_RACE_HESSIAN")) {
         const std::string mode(value);
