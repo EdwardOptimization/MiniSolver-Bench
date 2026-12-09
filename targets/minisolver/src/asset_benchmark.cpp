@@ -357,96 +357,147 @@ struct DrivingTrackModel {
     }
 
     template <typename T>
+    static MSVec<T, NX> dynamics_continuous(
+        const MSVec<T, NX>& x,
+        const MSVec<T, NU>& u,
+        const MSVec<T, NP>&) {
+        static_assert(std::is_same_v<T, double>, "DrivingTrackModel only supports double evaluation");
+        MSVec<T, NX> f;
+        const double psi = x(2);
+        const double v = x(3);
+        const double delta = x(4);
+        f(0) = v * std::cos(psi);
+        f(1) = v * std::sin(psi);
+        f(2) = v * std::tan(delta) / kDrivingWheelbase;
+        f(3) = u(0);
+        f(4) = u(1);
+        return f;
+    }
+
+    template <typename T>
     static MSVec<T, NX> integrate(
         const MSVec<T, NX>& x,
         const MSVec<T, NU>& u,
         const MSVec<T, NP>& p,
         double dt,
         IntegratorType) {
+        const auto k1 = dynamics_continuous(x, u, p);
+        const auto k2 = dynamics_continuous<T>(x + k1 * (0.5 * dt), u, p);
+        const auto k3 = dynamics_continuous<T>(x + k2 * (0.5 * dt), u, p);
+        const auto k4 = dynamics_continuous<T>(x + k3 * dt, u, p);
+        return x + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (dt / 6.0);
+    }
+
+    template <typename T>
+    static void eval_stage_values(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob) {
+        const double lateral = prob.p(4) * (iter.x(0) - prob.p(0)) + prob.p(5) * (iter.x(1) - prob.p(1));
+        iter.g_unscaled(0) = lateral - prob.p(6);
+        iter.g_unscaled(1) = -lateral - prob.p(7);
+        iter.g_unscaled(2) = iter.x(3) - kVMax;
+        iter.g_unscaled(3) = kVMin - iter.x(3);
+        iter.g_unscaled(4) = iter.x(4) - kDeltaMax;
+        iter.g_unscaled(5) = kDeltaMin - iter.x(4);
+        iter.g_true = iter.g_unscaled;
+        iter.g_val = iter.g_unscaled;
+
+        const double ex = iter.x(0) - prob.p(0);
+        const double ey = iter.x(1) - prob.p(1);
+        const double epsi = wrap_angle(iter.x(2) - prob.p(2));
+        const double ev = iter.x(3) - prob.p(3);
+        const double edelta = iter.x(4);
+        iter.cost_unscaled = 0.5 * kQPos * (ex * ex + ey * ey) + 0.5 * kQYaw * epsi * epsi
+            + 0.5 * kQVel * ev * ev + 0.5 * kQDelta * edelta * edelta
+            + 0.5 * kRAcc * iter.u(0) * iter.u(0) + 0.5 * kRDeltaRate * iter.u(1) * iter.u(1);
+        iter.cost = iter.cost_unscaled;
+    }
+
+    template <typename T>
+    static void eval_terminal_values(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob) {
+        eval_stage_values<T>(iter, prob);
+    }
+
+    template <typename T>
+    static void eval_dynamics_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        IntegratorType,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& lin) {
         auto eval = [](const auto& xv, const auto& uv, const auto& pv, auto& f, auto& fx, auto& fu) {
             continuous_eval(xv, uv, pv, f, fx, fu);
         };
-        return rk4_step<NX, NU, NP>(x, u, p, dt, eval, nullptr, nullptr);
+        (void)rk4_step<NX, NU, NP>(iter.x, iter.u, prob.p, dt, eval, &lin.A, &lin.B);
     }
 
     template <typename T>
-    static void compute_dynamics(KnotPoint<T, NX, NU, NC, NP>& kp, IntegratorType, double dt) {
+    static void eval_dynamics_combined(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        IntegratorType,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& lin) {
         auto eval = [](const auto& xv, const auto& uv, const auto& pv, auto& f, auto& fx, auto& fu) {
             continuous_eval(xv, uv, pv, f, fx, fu);
         };
-        kp.f_resid = rk4_step<NX, NU, NP>(kp.x, kp.u, kp.p, dt, eval, &kp.A, &kp.B);
+        iter.f_resid = rk4_step<NX, NU, NP>(iter.x, iter.u, prob.p, dt, eval, &lin.A, &lin.B);
     }
 
-    template <typename T>
-    static void compute_constraints(KnotPoint<T, NX, NU, NC, NP>& kp) {
-        const double lateral = kp.p(4) * (kp.x(0) - kp.p(0)) + kp.p(5) * (kp.x(1) - kp.p(1));
-        kp.g_val(0) = lateral - kp.p(6);
-        kp.g_val(1) = -lateral - kp.p(7);
-        kp.g_val(2) = kp.x(3) - kVMax;
-        kp.g_val(3) = kVMin - kp.x(3);
-        kp.g_val(4) = kp.x(4) - kDeltaMax;
-        kp.g_val(5) = kDeltaMin - kp.x(4);
+    template <typename T, int Mode = 1>
+    static void eval_stage_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        StageLinearization<T, NX, NU, NC>& lin) {
+        set_zero_matrix(lin.C);
+        set_zero_matrix(lin.D);
+        lin.C(0, 0) = prob.p(4);
+        lin.C(0, 1) = prob.p(5);
+        lin.C(1, 0) = -prob.p(4);
+        lin.C(1, 1) = -prob.p(5);
+        lin.C(2, 3) = 1.0;
+        lin.C(3, 3) = -1.0;
+        lin.C(4, 4) = 1.0;
+        lin.C(5, 4) = -1.0;
 
-        set_zero_matrix(kp.C);
-        set_zero_matrix(kp.D);
-        kp.C(0, 0) = kp.p(4);
-        kp.C(0, 1) = kp.p(5);
-        kp.C(1, 0) = -kp.p(4);
-        kp.C(1, 1) = -kp.p(5);
-        kp.C(2, 3) = 1.0;
-        kp.C(3, 3) = -1.0;
-        kp.C(4, 4) = 1.0;
-        kp.C(5, 4) = -1.0;
+        set_zero_vector(lin.q);
+        set_zero_vector(lin.r);
+        set_zero_matrix(lin.Q);
+        set_zero_matrix(lin.R);
+        set_zero_matrix(lin.H);
+
+        const double ex = iter.x(0) - prob.p(0);
+        const double ey = iter.x(1) - prob.p(1);
+        const double epsi = wrap_angle(iter.x(2) - prob.p(2));
+        const double ev = iter.x(3) - prob.p(3);
+        const double edelta = iter.x(4);
+
+        lin.q(0) = kQPos * ex;
+        lin.q(1) = kQPos * ey;
+        lin.q(2) = kQYaw * epsi;
+        lin.q(3) = kQVel * ev;
+        lin.q(4) = kQDelta * edelta;
+        lin.r(0) = kRAcc * iter.u(0);
+        lin.r(1) = kRDeltaRate * iter.u(1);
+        lin.Q(0, 0) = kQPos;
+        lin.Q(1, 1) = kQPos;
+        lin.Q(2, 2) = kQYaw;
+        lin.Q(3, 3) = kQVel;
+        lin.Q(4, 4) = kQDelta;
+        lin.R(0, 0) = kRAcc;
+        lin.R(1, 1) = kRDeltaRate;
     }
 
-    template <typename T>
-    static void compute_cost_exact(KnotPoint<T, NX, NU, NC, NP>& kp) {
-        kp.cost = 0.0;
-        set_zero_vector(kp.q);
-        set_zero_vector(kp.r);
-        set_zero_matrix(kp.Q);
-        set_zero_matrix(kp.R);
-        set_zero_matrix(kp.H);
-
-        const double ex = kp.x(0) - kp.p(0);
-        const double ey = kp.x(1) - kp.p(1);
-        const double epsi = wrap_angle(kp.x(2) - kp.p(2));
-        const double ev = kp.x(3) - kp.p(3);
-        const double edelta = kp.x(4);
-
-        kp.cost += 0.5 * kQPos * ex * ex;
-        kp.cost += 0.5 * kQPos * ey * ey;
-        kp.cost += 0.5 * kQYaw * epsi * epsi;
-        kp.cost += 0.5 * kQVel * ev * ev;
-        kp.cost += 0.5 * kQDelta * edelta * edelta;
-        kp.cost += 0.5 * kRAcc * kp.u(0) * kp.u(0);
-        kp.cost += 0.5 * kRDeltaRate * kp.u(1) * kp.u(1);
-
-        kp.q(0) = kQPos * ex;
-        kp.q(1) = kQPos * ey;
-        kp.q(2) = kQYaw * epsi;
-        kp.q(3) = kQVel * ev;
-        kp.q(4) = kQDelta * edelta;
-        kp.r(0) = kRAcc * kp.u(0);
-        kp.r(1) = kRDeltaRate * kp.u(1);
-        kp.Q(0, 0) = kQPos;
-        kp.Q(1, 1) = kQPos;
-        kp.Q(2, 2) = kQYaw;
-        kp.Q(3, 3) = kQVel;
-        kp.Q(4, 4) = kQDelta;
-        kp.R(0, 0) = kRAcc;
-        kp.R(1, 1) = kRDeltaRate;
-    }
-
-    template <typename T>
-    static void compute_cost_gn(KnotPoint<T, NX, NU, NC, NP>& kp) { compute_cost_exact(kp); }
-    template <typename T>
-    static void compute_cost(KnotPoint<T, NX, NU, NC, NP>& kp) { compute_cost_exact(kp); }
-    template <typename T>
-    static void compute(KnotPoint<T, NX, NU, NC, NP>& kp, IntegratorType type, double dt) {
-        compute_cost(kp);
-        compute_dynamics(kp, type, dt);
-        compute_constraints(kp);
+    template <typename T, int Mode = 1>
+    static void eval_terminal_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        StageLinearization<T, NX, NU, NC>& lin) {
+        eval_stage_linearization<T, Mode>(iter, prob, lin);
+        set_zero_vector(lin.r);
+        set_zero_matrix(lin.R);
     }
 };
 
@@ -493,81 +544,130 @@ struct RobotReferenceModel {
     }
 
     template <typename T>
+    static MSVec<T, NX> dynamics_continuous(
+        const MSVec<T, NX>& x,
+        const MSVec<T, NU>& u,
+        const MSVec<T, NP>&) {
+        MSVec<T, NX> f;
+        f(0) = x(3);
+        f(1) = x(4);
+        f(2) = x(5);
+        f(3) = u(0);
+        f(4) = u(1);
+        f(5) = u(2);
+        return f;
+    }
+
+    template <typename T>
     static MSVec<T, NX> integrate(
         const MSVec<T, NX>& x,
         const MSVec<T, NU>& u,
         const MSVec<T, NP>& p,
         double dt,
         IntegratorType) {
+        const auto k1 = dynamics_continuous(x, u, p);
+        const auto k2 = dynamics_continuous<T>(x + k1 * (0.5 * dt), u, p);
+        const auto k3 = dynamics_continuous<T>(x + k2 * (0.5 * dt), u, p);
+        const auto k4 = dynamics_continuous<T>(x + k3 * dt, u, p);
+        return x + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (dt / 6.0);
+    }
+
+    template <typename T>
+    static void eval_stage_values(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob) {
+        iter.g_unscaled(0) = iter.u(0) - kAccelMax;
+        iter.g_unscaled(1) = -kAccelMax - iter.u(0);
+        iter.g_unscaled(2) = iter.u(1) - kAccelMax;
+        iter.g_unscaled(3) = -kAccelMax - iter.u(1);
+        iter.g_unscaled(4) = iter.u(2) - kAccelMax;
+        iter.g_unscaled(5) = -kAccelMax - iter.u(2);
+        iter.g_true = iter.g_unscaled;
+        iter.g_val = iter.g_unscaled;
+
+        double cost_sum = 0.0;
+        for (int i = 0; i < 3; ++i) {
+            const double dp = iter.x(i) - prob.p(i);
+            const double dv = iter.x(3 + i) - prob.p(3 + i);
+            cost_sum += 0.5 * kQPos * dp * dp + 0.5 * kQVel * dv * dv
+                + 0.5 * kRAcc * iter.u(i) * iter.u(i);
+        }
+        iter.cost_unscaled = cost_sum;
+        iter.cost = cost_sum;
+    }
+
+    template <typename T>
+    static void eval_terminal_values(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob) {
+        eval_stage_values<T>(iter, prob);
+    }
+
+    template <typename T>
+    static void eval_dynamics_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        IntegratorType,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& lin) {
         auto eval = [](const auto& xv, const auto& uv, const auto& pv, auto& f, auto& fx, auto& fu) {
             continuous_eval(xv, uv, pv, f, fx, fu);
         };
-        return rk4_step<NX, NU, NP>(x, u, p, dt, eval, nullptr, nullptr);
+        (void)rk4_step<NX, NU, NP>(iter.x, iter.u, prob.p, dt, eval, &lin.A, &lin.B);
     }
 
     template <typename T>
-    static void compute_dynamics(KnotPoint<T, NX, NU, NC, NP>& kp, IntegratorType, double dt) {
+    static void eval_dynamics_combined(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        IntegratorType,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& lin) {
         auto eval = [](const auto& xv, const auto& uv, const auto& pv, auto& f, auto& fx, auto& fu) {
             continuous_eval(xv, uv, pv, f, fx, fu);
         };
-        kp.f_resid = rk4_step<NX, NU, NP>(kp.x, kp.u, kp.p, dt, eval, &kp.A, &kp.B);
+        iter.f_resid = rk4_step<NX, NU, NP>(iter.x, iter.u, prob.p, dt, eval, &lin.A, &lin.B);
     }
 
-    template <typename T>
-    static void compute_constraints(KnotPoint<T, NX, NU, NC, NP>& kp) {
-        kp.g_val(0) = kp.u(0) - kAccelMax;
-        kp.g_val(1) = -kAccelMax - kp.u(0);
-        kp.g_val(2) = kp.u(1) - kAccelMax;
-        kp.g_val(3) = -kAccelMax - kp.u(1);
-        kp.g_val(4) = kp.u(2) - kAccelMax;
-        kp.g_val(5) = -kAccelMax - kp.u(2);
-        set_zero_matrix(kp.C);
-        set_zero_matrix(kp.D);
-        kp.D(0, 0) = 1.0;
-        kp.D(1, 0) = -1.0;
-        kp.D(2, 1) = 1.0;
-        kp.D(3, 1) = -1.0;
-        kp.D(4, 2) = 1.0;
-        kp.D(5, 2) = -1.0;
-    }
+    template <typename T, int Mode = 1>
+    static void eval_stage_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        StageLinearization<T, NX, NU, NC>& lin) {
+        set_zero_matrix(lin.C);
+        set_zero_matrix(lin.D);
+        lin.D(0, 0) = 1.0;
+        lin.D(1, 0) = -1.0;
+        lin.D(2, 1) = 1.0;
+        lin.D(3, 1) = -1.0;
+        lin.D(4, 2) = 1.0;
+        lin.D(5, 2) = -1.0;
 
-    template <typename T>
-    static void compute_cost_exact(KnotPoint<T, NX, NU, NC, NP>& kp) {
-        kp.cost = 0.0;
-        set_zero_vector(kp.q);
-        set_zero_vector(kp.r);
-        set_zero_matrix(kp.Q);
-        set_zero_matrix(kp.R);
-        set_zero_matrix(kp.H);
+        set_zero_vector(lin.q);
+        set_zero_vector(lin.r);
+        set_zero_matrix(lin.Q);
+        set_zero_matrix(lin.R);
+        set_zero_matrix(lin.H);
 
         for (int i = 0; i < 3; ++i) {
-            const double diff = kp.x(i) - kp.p(i);
-            kp.cost += 0.5 * kQPos * diff * diff;
-            kp.q(i) = kQPos * diff;
-            kp.Q(i, i) = kQPos;
-        }
-        for (int i = 0; i < 3; ++i) {
-            const double diff = kp.x(3 + i) - kp.p(3 + i);
-            kp.cost += 0.5 * kQVel * diff * diff;
-            kp.q(3 + i) = kQVel * diff;
-            kp.Q(3 + i, 3 + i) = kQVel;
-        }
-        for (int i = 0; i < 3; ++i) {
-            kp.cost += 0.5 * kRAcc * kp.u(i) * kp.u(i);
-            kp.r(i) = kRAcc * kp.u(i);
-            kp.R(i, i) = kRAcc;
+            lin.q(i) = kQPos * (iter.x(i) - prob.p(i));
+            lin.Q(i, i) = kQPos;
+            lin.q(3 + i) = kQVel * (iter.x(3 + i) - prob.p(3 + i));
+            lin.Q(3 + i, 3 + i) = kQVel;
+            lin.r(i) = kRAcc * iter.u(i);
+            lin.R(i, i) = kRAcc;
         }
     }
 
-    template <typename T>
-    static void compute_cost_gn(KnotPoint<T, NX, NU, NC, NP>& kp) { compute_cost_exact(kp); }
-    template <typename T>
-    static void compute_cost(KnotPoint<T, NX, NU, NC, NP>& kp) { compute_cost_exact(kp); }
-    template <typename T>
-    static void compute(KnotPoint<T, NX, NU, NC, NP>& kp, IntegratorType type, double dt) {
-        compute_cost(kp);
-        compute_dynamics(kp, type, dt);
-        compute_constraints(kp);
+    template <typename T, int Mode = 1>
+    static void eval_terminal_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        StageLinearization<T, NX, NU, NC>& lin) {
+        eval_stage_linearization<T, Mode>(iter, prob, lin);
+        set_zero_matrix(lin.D);
+        set_zero_vector(lin.r);
+        set_zero_matrix(lin.R);
     }
 };
 

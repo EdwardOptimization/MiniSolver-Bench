@@ -1,12 +1,12 @@
 #pragma once
 #include "minisolver/core/error_policy.h"
-#include "minisolver/core/types.h"
 #include "minisolver/core/solver_options.h"
-#include "minisolver/matrix/matrix_defs.h"
+#include "minisolver/core/types.h"
 #include "minisolver/integrator/numerical_jacobian.h"
-#include <cstdint>
-#include <cmath>
+#include "minisolver/matrix/matrix_defs.h"
 #include <array>
+#include <cmath>
+#include <cstdint>
 
 namespace minisolver {
 
@@ -17,7 +17,7 @@ struct PendulumModel {
     static const int NC=2;
     static const int NP=0;
 
-    static constexpr std::uint64_t model_fingerprint = 0x643d9293f320d2a2ull;
+    static constexpr std::uint64_t model_fingerprint = 0x5e545d394511769bull;
 
     static constexpr IntegratorType generated_integrator = IntegratorType::RUNGE_KUTTA_4;
 
@@ -56,11 +56,17 @@ struct PendulumModel {
         T force = u_in(0);
         (void)p_in;
 
+        T tmp_fc0 = cos(theta);
+        T tmp_fc1 = pow(tmp_fc0, 2);
+        T tmp_fc2 = sin(theta);
+        T tmp_fc3 = tmp_fc0*tmp_fc2;
+        T tmp_fc4 = 0.080000000000000016*pow(omega, 2);
+
         MSVec<T, NX> xdot;
         xdot(0) = v;
         xdot(1) = omega;
-        xdot(2) = (force - 0.080000000000000016*pow(omega, 2)*sin(theta) + 0.98100000000000009*sin(theta)*cos(theta))/(1.1000000000000001 - 0.10000000000000001*pow(cos(theta), 2));
-        xdot(3) = (force*cos(theta) - 0.080000000000000016*pow(omega, 2)*sin(theta)*cos(theta) + 10.791000000000002*sin(theta))/(0.88000000000000012 - 0.080000000000000016*pow(cos(theta), 2));
+        xdot(2) = (force - tmp_fc2*tmp_fc4 + 0.98100000000000009*tmp_fc3)/(1.1000000000000001 - 0.10000000000000001*tmp_fc1);
+        xdot(3) = (force*tmp_fc0 + 10.791000000000002*tmp_fc2 - tmp_fc3*tmp_fc4)/(0.88000000000000012 - 0.080000000000000016*tmp_fc1);
         return xdot;
 
     }
@@ -114,7 +120,7 @@ struct PendulumModel {
 
     }
 
-    // --- Integrator Interface ---
+    // --- Standalone Integrator Interface ---
     template<typename T>
     static MSVec<T, NX> integrate(
         const MSVec<T, NX>& x_in,
@@ -157,14 +163,92 @@ struct PendulumModel {
 
     }
 
-    // --- 1. Compute Dynamics (f_resid, A, B) ---
+    // --- Update Soft Constraint Weights ---
     template<typename T>
-    static void compute_dynamics(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        T x = kp.x(0);
-        T theta = kp.x(1);
-        T v = kp.x(2);
-        T omega = kp.x(3);
-        T force = kp.u(0);
+    static void update_soft_constraint_weights(StageProblemData<T, NC, NP>& ms_prob) {
+        (void)ms_prob;
+    }
+
+
+    // --- 1. Value-Only Evaluation (Stage & Terminal) ---
+    template<typename T>
+    static void eval_stage_values(
+        StageIterate<T, NX, NU, NC>& ms_iter,
+        const StageProblemData<T, NC, NP>& ms_prob)
+    {
+        (void)ms_prob;
+        T x = ms_iter.x(0);
+        T theta = ms_iter.x(1);
+        T v = ms_iter.x(2);
+        T omega = ms_iter.x(3);
+        T force = ms_iter.u(0);
+
+        ms_iter.cost_unscaled = 0.02*pow(force, 2) + 0.02*pow(omega, 2) + 2000.0*pow(theta, 2) + 0.02*pow(v, 2) + 2000.0*pow(x, 2);
+        ms_iter.cost = ms_iter.cost_unscaled;
+
+        // g_unscaled
+        ms_iter.g_unscaled(0,0) = force - 80.0;
+        ms_iter.g_unscaled(1,0) = -force - 80.0;
+        ms_iter.g_true = ms_iter.g_unscaled;
+        ms_iter.g_val = ms_iter.g_unscaled;
+
+    }
+
+    template<typename T>
+    static void eval_terminal_values(
+        StageIterate<T, NX, NU, NC>& ms_iter,
+        const StageProblemData<T, NC, NP>& ms_prob)
+    {
+        (void)ms_prob;
+        T x = ms_iter.x(0);
+        T theta = ms_iter.x(1);
+        T v = ms_iter.x(2);
+        T omega = ms_iter.x(3);
+
+        ms_iter.cost_unscaled = 0.02*pow(omega, 2) + 2000.0*pow(theta, 2) + 0.02*pow(v, 2) + 2000.0*pow(x, 2);
+        ms_iter.cost = ms_iter.cost_unscaled;
+
+        // g_unscaled
+        ms_iter.g_unscaled(0,0) = -80.0;
+        ms_iter.g_unscaled(1,0) = -80.0;
+        ms_iter.g_true = ms_iter.g_unscaled;
+        ms_iter.g_val = ms_iter.g_unscaled;
+        ms_iter.f_resid.setZero();
+
+    }
+
+    // --- 1.5 SOC Trial Constraint Residuals ---
+    template<typename T>
+    static void compute_soc_constraints(
+        const StageIterate<T, NX, NU, NC>& ms_active,
+        const StageProblemData<T, NC, NP>& ms_prob,
+        StageIterate<T, NX, NU, NC>& ms_trial)
+    {
+        eval_stage_values<T>(ms_trial, ms_prob);
+        (void)ms_active;
+
+    }
+
+    // --- 2. Discrete Dynamics Linearization & Combined Evaluation (f_resid, A, B) ---
+    template<typename T, bool WriteResidual>
+    static void eval_dynamics_impl(
+        const StageIterate<T, NX, NU, NC>& ms_iter,
+        StageIterate<T, NX, NU, NC>* ms_out_iter,
+        const StageProblemData<T, NC, NP>& ms_prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& ms_lin)
+    {
+        (void)ms_out_iter;
+        (void)ms_iter;
+        (void)ms_prob;
+        (void)ms_lin;
+        (void)dt;
+        T x = ms_iter.x(0);
+        T theta = ms_iter.x(1);
+        T v = ms_iter.x(2);
+        T omega = ms_iter.x(3);
+        T force = ms_iter.u(0);
 
         switch(type) {
             case IntegratorType::EULER_EXPLICIT:
@@ -188,27 +272,29 @@ struct PendulumModel {
                 T tmp_d16 = pow(tmp_d1, 2);
                 T tmp_d17 = dt*tmp_d3;
                 T tmp_d18 = 0.16000000000000003*tmp_d0;
-                kp.f_resid(0) = dt*v + x;
-                kp.f_resid(1) = theta + tmp_d0;
-                kp.f_resid(2) = tmp_d10*tmp_d6 + v;
-                kp.f_resid(3) = omega + tmp_d11*tmp_d15;
+                if constexpr (WriteResidual) {
+                    ms_out_iter->f_resid(0) = dt*v + x;
+                    ms_out_iter->f_resid(1) = theta + tmp_d0;
+                    ms_out_iter->f_resid(2) = tmp_d10*tmp_d6 + v;
+                    ms_out_iter->f_resid(3) = omega + tmp_d11*tmp_d15;
+                }
 
                 // Clear dynamics Jacobian A; nonzero entries are assigned below.
-                kp.A.setZero();
-                kp.A(0,0) = 1;
-                kp.A(0,2) = dt;
-                kp.A(1,1) = 1;
-                kp.A(1,3) = dt;
-                kp.A(2,1) = tmp_d10*(-0.98100000000000009*tmp_d16 - tmp_d2*tmp_d5 + 0.98100000000000009*tmp_d7) - 0.20000000000000001*tmp_d17*tmp_d6/pow(tmp_d8, 2);
-                kp.A(2,2) = 1;
-                kp.A(2,3) = -tmp_d1*tmp_d18*tmp_d9;
-                kp.A(3,1) = -0.16000000000000003*tmp_d11*tmp_d17/pow(tmp_d13, 2) + tmp_d15*(-force*tmp_d1 - tmp_d12*tmp_d4 + 0.080000000000000016*tmp_d16*tmp_d4 + 10.791000000000002*tmp_d2);
-                kp.A(3,3) = -tmp_d14*tmp_d18*tmp_d3 + 1;
+                ms_lin.A.setZero();
+                ms_lin.A(0,0) = 1;
+                ms_lin.A(0,2) = dt;
+                ms_lin.A(1,1) = 1;
+                ms_lin.A(1,3) = dt;
+                ms_lin.A(2,1) = tmp_d10*(-0.98100000000000009*tmp_d16 - tmp_d2*tmp_d5 + 0.98100000000000009*tmp_d7) - 0.20000000000000001*tmp_d17*tmp_d6/pow(tmp_d8, 2);
+                ms_lin.A(2,2) = 1;
+                ms_lin.A(2,3) = -tmp_d1*tmp_d18*tmp_d9;
+                ms_lin.A(3,1) = -0.16000000000000003*tmp_d11*tmp_d17/pow(tmp_d13, 2) + tmp_d15*(-force*tmp_d1 - tmp_d12*tmp_d4 + 0.080000000000000016*tmp_d16*tmp_d4 + 10.791000000000002*tmp_d2);
+                ms_lin.A(3,3) = -tmp_d14*tmp_d18*tmp_d3 + 1;
 
                 // Clear dynamics Jacobian B; nonzero entries are assigned below.
-                kp.B.setZero();
-                kp.B(2,0) = tmp_d10;
-                kp.B(3,0) = tmp_d15*tmp_d2;
+                ms_lin.B.setZero();
+                ms_lin.B(2,0) = tmp_d10;
+                ms_lin.B(3,0) = tmp_d15*tmp_d2;
                 return;
             }
             case IntegratorType::RUNGE_KUTTA_2:
@@ -269,31 +355,33 @@ struct PendulumModel {
                 T tmp_d53 = 0.5*tmp_d35;
                 T tmp_d54 = tmp_d1*tmp_d14;
                 T tmp_d55 = 0.080000000000000016*tmp_d17*tmp_d54;
-                kp.f_resid(0) = dt*(tmp_d10*tmp_d5 + v) + x;
-                kp.f_resid(1) = theta + tmp_d17;
-                kp.f_resid(2) = tmp_d24*tmp_d28 + v;
-                kp.f_resid(3) = omega + tmp_d29*tmp_d32;
+                if constexpr (WriteResidual) {
+                    ms_out_iter->f_resid(0) = dt*(tmp_d10*tmp_d5 + v) + x;
+                    ms_out_iter->f_resid(1) = theta + tmp_d17;
+                    ms_out_iter->f_resid(2) = tmp_d24*tmp_d28 + v;
+                    ms_out_iter->f_resid(3) = omega + tmp_d29*tmp_d32;
+                }
 
                 // Clear dynamics Jacobian A; nonzero entries are assigned below.
-                kp.A.setZero();
-                kp.A(0,0) = 1;
-                kp.A(0,1) = dt*(tmp_d10*(-tmp_d1*tmp_d4 - 0.98100000000000009*tmp_d34 + 0.98100000000000009*tmp_d6) - 0.10000000000000001*tmp_d33*tmp_d5/pow(tmp_d7, 2));
-                kp.A(0,2) = dt;
-                kp.A(0,3) = -tmp_d0*tmp_d35*tmp_d36*tmp_d8;
-                kp.A(1,1) = dt*(tmp_d15*tmp_d38 - 0.080000000000000016*tmp_d37) + 1;
-                kp.A(1,3) = dt*(-tmp_d36*tmp_d40 + 1);
-                kp.A(2,1) = tmp_d28*(-tmp_d20*tmp_d23 + 0.98100000000000009*tmp_d25 - 0.98100000000000009*tmp_d43 - tmp_d44*tmp_d46) - 0.20000000000000001*tmp_d41*tmp_d42;
-                kp.A(2,2) = 1;
-                kp.A(2,3) = dt*tmp_d27*(-dt*tmp_d20*tmp_d48 + 0.49050000000000005*dt*tmp_d25 - 0.49050000000000005*dt*tmp_d43 - tmp_d46*tmp_d49) - 0.10000000000000001*tmp_d42*tmp_d47;
-                kp.A(3,1) = tmp_d32*(10.791000000000002*tmp_d20 - tmp_d22*tmp_d30 + 0.080000000000000016*tmp_d22*tmp_d43 - tmp_d44*tmp_d52 - tmp_d51) - 0.16000000000000003*tmp_d41*tmp_d50;
-                kp.A(3,3) = tmp_d32*(5.3955000000000011*dt*tmp_d20 + 0.040000000000000008*dt*tmp_d22*tmp_d43 - dt*tmp_d25*tmp_d48 - tmp_d49*tmp_d52 - tmp_d51*tmp_d9) - 0.080000000000000016*tmp_d47*tmp_d50 + 1;
+                ms_lin.A.setZero();
+                ms_lin.A(0,0) = 1;
+                ms_lin.A(0,1) = dt*(tmp_d10*(-tmp_d1*tmp_d4 - 0.98100000000000009*tmp_d34 + 0.98100000000000009*tmp_d6) - 0.10000000000000001*tmp_d33*tmp_d5/pow(tmp_d7, 2));
+                ms_lin.A(0,2) = dt;
+                ms_lin.A(0,3) = -tmp_d0*tmp_d35*tmp_d36*tmp_d8;
+                ms_lin.A(1,1) = dt*(tmp_d15*tmp_d38 - 0.080000000000000016*tmp_d37) + 1;
+                ms_lin.A(1,3) = dt*(-tmp_d36*tmp_d40 + 1);
+                ms_lin.A(2,1) = tmp_d28*(-tmp_d20*tmp_d23 + 0.98100000000000009*tmp_d25 - 0.98100000000000009*tmp_d43 - tmp_d44*tmp_d46) - 0.20000000000000001*tmp_d41*tmp_d42;
+                ms_lin.A(2,2) = 1;
+                ms_lin.A(2,3) = dt*tmp_d27*(-dt*tmp_d20*tmp_d48 + 0.49050000000000005*dt*tmp_d25 - 0.49050000000000005*dt*tmp_d43 - tmp_d46*tmp_d49) - 0.10000000000000001*tmp_d42*tmp_d47;
+                ms_lin.A(3,1) = tmp_d32*(10.791000000000002*tmp_d20 - tmp_d22*tmp_d30 + 0.080000000000000016*tmp_d22*tmp_d43 - tmp_d44*tmp_d52 - tmp_d51) - 0.16000000000000003*tmp_d41*tmp_d50;
+                ms_lin.A(3,3) = tmp_d32*(5.3955000000000011*dt*tmp_d20 + 0.040000000000000008*dt*tmp_d22*tmp_d43 - dt*tmp_d25*tmp_d48 - tmp_d49*tmp_d52 - tmp_d51*tmp_d9) - 0.080000000000000016*tmp_d47*tmp_d50 + 1;
 
                 // Clear dynamics Jacobian B; nonzero entries are assigned below.
-                kp.B.setZero();
-                kp.B(0,0) = tmp_d53*tmp_d8;
-                kp.B(1,0) = tmp_d53*tmp_d54;
-                kp.B(2,0) = tmp_d28*(-tmp_d19*tmp_d55 + 1);
-                kp.B(3,0) = tmp_d32*(tmp_d20 - tmp_d21*tmp_d55);
+                ms_lin.B.setZero();
+                ms_lin.B(0,0) = tmp_d53*tmp_d8;
+                ms_lin.B(1,0) = tmp_d53*tmp_d54;
+                ms_lin.B(2,0) = tmp_d28*(-tmp_d19*tmp_d55 + 1);
+                ms_lin.B(3,0) = tmp_d32*(tmp_d20 - tmp_d21*tmp_d55);
                 return;
             }
             case IntegratorType::RUNGE_KUTTA_4:
@@ -472,273 +560,182 @@ struct PendulumModel {
                 T tmp_d171 = tmp_d170*tmp_d62;
                 T tmp_d172 = 0.040000000000000008*tmp_d64;
                 T tmp_d173 = 2*dt*tmp_d169*tmp_d50 - tmp_d132*tmp_d168;
-                kp.f_resid(0) = tmp_d47*(dt*tmp_d46 + tmp_d10*tmp_d9 + tmp_d25*tmp_d29 + 6*v) + x;
-                kp.f_resid(1) = theta + tmp_d47*(6*omega + tmp_d10*tmp_d21 + tmp_d10*tmp_d41 + tmp_d53);
-                kp.f_resid(2) = tmp_d47*(tmp_d25*tmp_d54 + 2*tmp_d46 + tmp_d60*tmp_d66 + tmp_d9) + v;
-                kp.f_resid(3) = omega + tmp_d47*(tmp_d21 + tmp_d40*tmp_d67 + 2*tmp_d52 + tmp_d70*tmp_d71);
+                if constexpr (WriteResidual) {
+                    ms_out_iter->f_resid(0) = tmp_d47*(dt*tmp_d46 + tmp_d10*tmp_d9 + tmp_d25*tmp_d29 + 6*v) + x;
+                    ms_out_iter->f_resid(1) = theta + tmp_d47*(6*omega + tmp_d10*tmp_d21 + tmp_d10*tmp_d41 + tmp_d53);
+                    ms_out_iter->f_resid(2) = tmp_d47*(tmp_d25*tmp_d54 + 2*tmp_d46 + tmp_d60*tmp_d66 + tmp_d9) + v;
+                    ms_out_iter->f_resid(3) = omega + tmp_d47*(tmp_d21 + tmp_d40*tmp_d67 + 2*tmp_d52 + tmp_d70*tmp_d71);
+                }
 
                 // Clear dynamics Jacobian A; nonzero entries are assigned below.
-                kp.A.setZero();
-                kp.A(0,0) = 1;
-                kp.A(0,1) = tmp_d47*(-dt*tmp_d72 + tmp_d10*tmp_d74 + tmp_d102*tmp_d103 + tmp_d29*tmp_d85 - tmp_d76*tmp_d90 - tmp_d77);
-                kp.A(0,2) = tmp_d10;
-                kp.A(0,3) = tmp_d47*(-dt*tmp_d106 + 1.0*dt*tmp_d115*tmp_d28 + dt*tmp_d124*tmp_d34 - tmp_d108*tmp_d117*tmp_d89 - tmp_d108*tmp_d75);
-                kp.A(1,1) = tmp_d47*(tmp_d129 - tmp_d131*tmp_d93 + tmp_d82 + tmp_d99) + 1;
-                kp.A(1,3) = tmp_d47*(1.0*dt*tmp_d122*tmp_d39 + dt*tmp_d134*tmp_d50 - tmp_d113 - tmp_d121 - tmp_d132*tmp_d133 + 6);
-                kp.A(2,1) = tmp_d47*(tmp_d102*tmp_d135 - tmp_d138*tmp_d140 + tmp_d54*tmp_d85 + tmp_d60*(-0.98100000000000009*tmp_d137*tmp_d141 - tmp_d137*tmp_d57*tmp_d65 + 0.98100000000000009*tmp_d137*tmp_d58 - tmp_d143*tmp_d145) - tmp_d72 + tmp_d74 - 0.40000000000000002*tmp_d75 - 0.40000000000000002*tmp_d90);
-                kp.A(2,2) = 1;
-                kp.A(2,3) = tmp_d47*(-tmp_d106 + 2*tmp_d115*tmp_d28 + 2*tmp_d124*tmp_d34 - tmp_d140*tmp_d149 - 0.20000000000000001*tmp_d146*tmp_d89 + tmp_d60*(0.98100000000000009*dt*tmp_d147*tmp_d58 - 0.98100000000000009*tmp_d141*tmp_d148 - tmp_d145*tmp_d151 - tmp_d148*tmp_d57*tmp_d65) - tmp_d77);
-                kp.A(3,1) = tmp_d47*(tmp_d127*tmp_d152 - tmp_d138*tmp_d154 - tmp_d142 + tmp_d67*tmp_d97 + tmp_d70*(0.080000000000000016*tmp_d137*tmp_d141*tmp_d64 - tmp_d137*tmp_d155 - tmp_d137*tmp_d156 + 10.791000000000002*tmp_d137*tmp_d57 - tmp_d143*tmp_d157) - tmp_d80 + tmp_d81 - 0.32000000000000006*tmp_d92);
-                kp.A(3,3) = tmp_d47*(-tmp_d112 + 2*tmp_d122*tmp_d39 + 2*tmp_d134*tmp_d50 - tmp_d146*tmp_d150 - tmp_d149*tmp_d154 + tmp_d70*(0.080000000000000016*dt*tmp_d141*tmp_d147*tmp_d64 + 10.791000000000002*dt*tmp_d147*tmp_d57 - tmp_d148*tmp_d155 - tmp_d148*tmp_d156 - tmp_d151*tmp_d157) - tmp_d94) + 1;
+                ms_lin.A.setZero();
+                ms_lin.A(0,0) = 1;
+                ms_lin.A(0,1) = tmp_d47*(-dt*tmp_d72 + tmp_d10*tmp_d74 + tmp_d102*tmp_d103 + tmp_d29*tmp_d85 - tmp_d76*tmp_d90 - tmp_d77);
+                ms_lin.A(0,2) = tmp_d10;
+                ms_lin.A(0,3) = tmp_d47*(-dt*tmp_d106 + 1.0*dt*tmp_d115*tmp_d28 + dt*tmp_d124*tmp_d34 - tmp_d108*tmp_d117*tmp_d89 - tmp_d108*tmp_d75);
+                ms_lin.A(1,1) = tmp_d47*(tmp_d129 - tmp_d131*tmp_d93 + tmp_d82 + tmp_d99) + 1;
+                ms_lin.A(1,3) = tmp_d47*(1.0*dt*tmp_d122*tmp_d39 + dt*tmp_d134*tmp_d50 - tmp_d113 - tmp_d121 - tmp_d132*tmp_d133 + 6);
+                ms_lin.A(2,1) = tmp_d47*(tmp_d102*tmp_d135 - tmp_d138*tmp_d140 + tmp_d54*tmp_d85 + tmp_d60*(-0.98100000000000009*tmp_d137*tmp_d141 - tmp_d137*tmp_d57*tmp_d65 + 0.98100000000000009*tmp_d137*tmp_d58 - tmp_d143*tmp_d145) - tmp_d72 + tmp_d74 - 0.40000000000000002*tmp_d75 - 0.40000000000000002*tmp_d90);
+                ms_lin.A(2,2) = 1;
+                ms_lin.A(2,3) = tmp_d47*(-tmp_d106 + 2*tmp_d115*tmp_d28 + 2*tmp_d124*tmp_d34 - tmp_d140*tmp_d149 - 0.20000000000000001*tmp_d146*tmp_d89 + tmp_d60*(0.98100000000000009*dt*tmp_d147*tmp_d58 - 0.98100000000000009*tmp_d141*tmp_d148 - tmp_d145*tmp_d151 - tmp_d148*tmp_d57*tmp_d65) - tmp_d77);
+                ms_lin.A(3,1) = tmp_d47*(tmp_d127*tmp_d152 - tmp_d138*tmp_d154 - tmp_d142 + tmp_d67*tmp_d97 + tmp_d70*(0.080000000000000016*tmp_d137*tmp_d141*tmp_d64 - tmp_d137*tmp_d155 - tmp_d137*tmp_d156 + 10.791000000000002*tmp_d137*tmp_d57 - tmp_d143*tmp_d157) - tmp_d80 + tmp_d81 - 0.32000000000000006*tmp_d92);
+                ms_lin.A(3,3) = tmp_d47*(-tmp_d112 + 2*tmp_d122*tmp_d39 + 2*tmp_d134*tmp_d50 - tmp_d146*tmp_d150 - tmp_d149*tmp_d154 + tmp_d70*(0.080000000000000016*dt*tmp_d141*tmp_d147*tmp_d64 + 10.791000000000002*dt*tmp_d147*tmp_d57 - tmp_d148*tmp_d155 - tmp_d148*tmp_d156 - tmp_d151*tmp_d157) - tmp_d94) + 1;
 
                 // Clear dynamics Jacobian B; nonzero entries are assigned below.
-                kp.B.setZero();
-                kp.B(0,0) = tmp_d47*(tmp_d10*tmp_d3 + tmp_d103*tmp_d167 + tmp_d159*tmp_d29 - 0.050000000000000003*tmp_d160*tmp_d161);
-                kp.B(1,0) = tmp_d47*(tmp_d10*tmp_d111 + tmp_d128*tmp_d169 - 0.040000000000000008*tmp_d130*tmp_d168 + tmp_d164*tmp_d98);
-                kp.B(2,0) = tmp_d47*(tmp_d135*tmp_d167 - 0.10000000000000001*tmp_d139*tmp_d171 + tmp_d159*tmp_d54 - 0.10000000000000001*tmp_d160*tmp_d162 + tmp_d3 + tmp_d60*(0.49050000000000005*tmp_d107*tmp_d164*tmp_d39*tmp_d58 - 0.49050000000000005*tmp_d141*tmp_d170 - tmp_d145*tmp_d173 - tmp_d170*tmp_d172*tmp_d57 + 1));
-                kp.B(3,0) = tmp_d47*(tmp_d111 - tmp_d132*tmp_d162*tmp_d36 + tmp_d152*tmp_d169 - 0.080000000000000016*tmp_d153*tmp_d171 + tmp_d164*tmp_d67 + tmp_d70*(0.040000000000000008*tmp_d107*tmp_d141*tmp_d164*tmp_d39*tmp_d64 + 5.3955000000000011*tmp_d107*tmp_d164*tmp_d39*tmp_d57 - 0.5*tmp_d155*tmp_d170 - tmp_d157*tmp_d173 - tmp_d170*tmp_d172*tmp_d58 + tmp_d57));
+                ms_lin.B.setZero();
+                ms_lin.B(0,0) = tmp_d47*(tmp_d10*tmp_d3 + tmp_d103*tmp_d167 + tmp_d159*tmp_d29 - 0.050000000000000003*tmp_d160*tmp_d161);
+                ms_lin.B(1,0) = tmp_d47*(tmp_d10*tmp_d111 + tmp_d128*tmp_d169 - 0.040000000000000008*tmp_d130*tmp_d168 + tmp_d164*tmp_d98);
+                ms_lin.B(2,0) = tmp_d47*(tmp_d135*tmp_d167 - 0.10000000000000001*tmp_d139*tmp_d171 + tmp_d159*tmp_d54 - 0.10000000000000001*tmp_d160*tmp_d162 + tmp_d3 + tmp_d60*(0.49050000000000005*tmp_d107*tmp_d164*tmp_d39*tmp_d58 - 0.49050000000000005*tmp_d141*tmp_d170 - tmp_d145*tmp_d173 - tmp_d170*tmp_d172*tmp_d57 + 1));
+                ms_lin.B(3,0) = tmp_d47*(tmp_d111 - tmp_d132*tmp_d162*tmp_d36 + tmp_d152*tmp_d169 - 0.080000000000000016*tmp_d153*tmp_d171 + tmp_d164*tmp_d67 + tmp_d70*(0.040000000000000008*tmp_d107*tmp_d141*tmp_d164*tmp_d39*tmp_d64 + 5.3955000000000011*tmp_d107*tmp_d164*tmp_d39*tmp_d57 - 0.5*tmp_d155*tmp_d170 - tmp_d157*tmp_d173 - tmp_d170*tmp_d172*tmp_d58 + tmp_d57));
                 return;
             }
             case IntegratorType::EULER_IMPLICIT:
             case IntegratorType::GAUSS_LEGENDRE_2:
             case IntegratorType::GAUSS_LEGENDRE_4:
-                detail::reject_invalid_argument("Implicit integrators require minisolver::detail::dispatch_compute_dynamics");
+                detail::reject_invalid_argument("Implicit integrators require minisolver::detail::dispatch_dynamics_linearization");
             case IntegratorType::DISCRETE:
                 detail::reject_invalid_argument("DISCRETE integrator requires Next(state) dynamics");
         }
         detail::reject_invalid_argument("Unsupported integrator type");
     }
 
-    // --- 1.5 Update Soft Constraint Weights ---
     template<typename T>
-    static void update_soft_constraint_weights(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        (void)kp;
+    static void eval_dynamics_linearization(
+        const StageIterate<T, NX, NU, NC>& ms_iter,
+        const StageProblemData<T, NC, NP>& ms_prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& ms_lin)
+    {
+        eval_dynamics_impl<T, false>(ms_iter, nullptr, ms_prob, type, dt, ms_lin);
     }
 
-
-    // --- 2. Compute QP/IPM Constraints (g_val, C, D) ---
     template<typename T>
-    static void compute_qp_constraints(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        T force = kp.u(0);
+    static void eval_dynamics_combined(
+        StageIterate<T, NX, NU, NC>& ms_iter,
+        const StageProblemData<T, NC, NP>& ms_prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& ms_lin)
+    {
+        eval_dynamics_impl<T, true>(ms_iter, &ms_iter, ms_prob, type, dt, ms_lin);
+    }
 
-        // --- Special Constraints Pre-Calculation ---
-
+    // --- 3. Stage & Terminal Cost + Constraint Linearization (q, r, Q, R, H, C, D) ---
+    template<typename T, int Mode>
+    static void eval_stage_linearization(
+        const StageIterate<T, NX, NU, NC>& ms_iter,
+        const StageProblemData<T, NC, NP>& ms_prob,
+        StageLinearization<T, NX, NU, NC>& ms_lin)
+    {
+        (void)ms_iter;
+        (void)ms_prob;
+        T x = ms_iter.x(0);
+        T theta = ms_iter.x(1);
+        T v = ms_iter.x(2);
+        T omega = ms_iter.x(3);
+        T force = ms_iter.u(0);
 
         // Clear generated output packets; nonzero entries are assigned below.
-        kp.C.setZero();
+        ms_lin.C.setZero();
 
-        // g_val
-        kp.g_val(0,0) = force - 80.0;
-        kp.g_val(1,0) = -force - 80.0;
+        // q
+        ms_lin.q(0,0) = 4000.0*x;
+        ms_lin.q(1,0) = 4000.0*theta;
+        ms_lin.q(2,0) = 0.040000000000000001*v;
+        ms_lin.q(3,0) = 0.040000000000000001*omega;
+
+        // r
+        ms_lin.r(0,0) = 0.040000000000000001*force;
 
         // C
 
         // D
-        kp.D(0,0) = 1;
-        kp.D(1,0) = -1;
+        ms_lin.D(0,0) = 1;
+        ms_lin.D(1,0) = -1;
 
+        // Clear Hessian packets; nonzero entries are assigned below.
+        ms_lin.Q.setZero();
+        ms_lin.R.setZero();
+        ms_lin.H.setZero();
+
+        // Q (Mode 0=GN)
+        ms_lin.Q(0,0) = 4000.0;
+        ms_lin.Q(1,1) = 4000.0;
+        ms_lin.Q(2,2) = 0.040000000000000001;
+        ms_lin.Q(3,3) = 0.040000000000000001;
+
+        // R (Mode 0=GN)
+        ms_lin.R(0,0) = 0.040000000000000001;
+
+        // H (Mode 0=GN)
     }
 
-    // Legacy alias for hand-written code that still calls compute_constraints().
-    template<typename T>
-    static void compute_constraints(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_qp_constraints(kp);
-    }
+    template<typename T, int Mode>
+    static void eval_terminal_linearization(
+        const StageIterate<T, NX, NU, NC>& ms_iter,
+        const StageProblemData<T, NC, NP>& ms_prob,
+        StageLinearization<T, NX, NU, NC>& ms_lin)
+    {
+        (void)ms_iter;
+        (void)ms_prob;
+        T x = ms_iter.x(0);
+        T theta = ms_iter.x(1);
+        T v = ms_iter.x(2);
+        T omega = ms_iter.x(3);
 
-    // --- 2.1 Compute True Constraints (g_true) ---
-    template<typename T>
-    static void compute_true_constraints(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        T force = kp.u(0);
-
-
-        // g_true
-        kp.g_true(0,0) = force - 80.0;
-        kp.g_true(1,0) = -force - 80.0;
-
-    }
-
-    // --- 2.5 Terminal Stage: x-only projection of QP/IPM constraints ---
-    template<typename T>
-    static void compute_terminal_qp_constraints(KnotPoint<T,NX,NU,NC,NP>& kp) {
-
-        // --- Special Constraints Pre-Calculation ---
-
+        // Terminal stage has no outgoing dynamics transition.
+        ms_lin.A.setZero();
+        ms_lin.B.setZero();
 
         // Clear generated output packets; nonzero entries are assigned below.
-        kp.C.setZero();
-        kp.D.setZero();
+        ms_lin.r.setZero();
+        ms_lin.C.setZero();
+        ms_lin.D.setZero();
 
-        // g_val
-        kp.g_val(0,0) = -80.0;
-        kp.g_val(1,0) = -80.0;
+        // q
+        ms_lin.q(0,0) = 4000.0*x;
+        ms_lin.q(1,0) = 4000.0*theta;
+        ms_lin.q(2,0) = 0.040000000000000001*v;
+        ms_lin.q(3,0) = 0.040000000000000001*omega;
+
+        // r
 
         // C
 
         // D
 
-    }
-
-    // Legacy alias for hand-written code that still calls compute_terminal_constraints().
-    template<typename T>
-    static void compute_terminal_constraints(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_terminal_qp_constraints(kp);
-    }
-
-    // --- 2.5.1 Terminal Stage: true x-only constraint residuals ---
-    template<typename T>
-    static void compute_terminal_true_constraints(KnotPoint<T,NX,NU,NC,NP>& kp) {
-
-
-        // g_true
-        kp.g_true(0,0) = -80.0;
-        kp.g_true(1,0) = -80.0;
-
-    }
-
-    // --- 2.6 SOC correction constraints ---
-    template<typename T>
-    static void compute_soc_constraints(
-        const KnotPoint<T,NX,NU,NC,NP>& active_kp,
-        KnotPoint<T,NX,NU,NC,NP>& trial_kp) {
-        compute_qp_constraints(trial_kp);
-        compute_true_constraints(trial_kp);
-        (void)active_kp;
-
-    }
-
-    // --- 3. Compute Cost (Implemented via template for Exact/GN) ---
-    template<typename T, int Mode>
-    static void compute_cost_impl(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        T x = kp.x(0);
-        T theta = kp.x(1);
-        T v = kp.x(2);
-        T omega = kp.x(3);
-        T force = kp.u(0);
-
-
-        // q
-        kp.q(0,0) = 4000.0*x;
-        kp.q(1,0) = 4000.0*theta;
-        kp.q(2,0) = 0.040000000000000001*v;
-        kp.q(3,0) = 0.040000000000000001*omega;
-
-        // r
-        kp.r(0,0) = 0.040000000000000001*force;
-
         // Clear Hessian packets; nonzero entries are assigned below.
-        kp.Q.setZero();
-        kp.R.setZero();
-        kp.H.setZero();
+        ms_lin.Q.setZero();
+        ms_lin.R.setZero();
+        ms_lin.H.setZero();
 
-        // Q (Mode 0=GN, 1=Exact)
-        kp.Q(0,0) = 4000.0;
-        kp.Q(1,1) = 4000.0;
-        kp.Q(2,2) = 0.040000000000000001;
-        kp.Q(3,3) = 0.040000000000000001;
+        // terminal Q (Mode 0=GN)
+        ms_lin.Q(0,0) = 4000.0;
+        ms_lin.Q(1,1) = 4000.0;
+        ms_lin.Q(2,2) = 0.040000000000000001;
+        ms_lin.Q(3,3) = 0.040000000000000001;
 
-        // R (Mode 0=GN, 1=Exact)
-        kp.R(0,0) = 0.040000000000000001;
+        // terminal R (Mode 0=GN)
 
-        // H (Mode 0=GN, 1=Exact)
-
-        kp.cost = 0.02*pow(force, 2) + 0.02*pow(omega, 2) + 2000.0*pow(theta, 2) + 0.02*pow(v, 2) + 2000.0*pow(x, 2);
+        // terminal H (Mode 0=GN)
     }
 
-template<typename T>
-    static void compute_cost_gn(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 0>(kp);
-    }
+    // --- 4. Sparse Kernels (Generated) ---
 
-    template<typename T>
-    static void compute_cost_exact(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 1>(kp);
-    }
-
-    template<typename T>
-    static void compute_cost(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 1>(kp);
-    }
-
-
-    // --- 3.5 Terminal Cost (u projected to zero) ---
-    template<typename T, int Mode>
-    static void compute_terminal_cost_impl(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        T x = kp.x(0);
-        T theta = kp.x(1);
-        T v = kp.x(2);
-        T omega = kp.x(3);
-
-
-        // Clear generated output packets; nonzero entries are assigned below.
-        kp.r.setZero();
-
-        // q
-        kp.q(0,0) = 4000.0*x;
-        kp.q(1,0) = 4000.0*theta;
-        kp.q(2,0) = 0.040000000000000001*v;
-        kp.q(3,0) = 0.040000000000000001*omega;
-
-        // r
-
-        // Clear Hessian packets; nonzero entries are assigned below.
-        kp.Q.setZero();
-        kp.R.setZero();
-        kp.H.setZero();
-
-        // terminal Q (Mode 0=GN, 1=Exact)
-        kp.Q(0,0) = 4000.0;
-        kp.Q(1,1) = 4000.0;
-        kp.Q(2,2) = 0.040000000000000001;
-        kp.Q(3,3) = 0.040000000000000001;
-
-        // terminal R (Mode 0=GN, 1=Exact)
-
-        // terminal H (Mode 0=GN, 1=Exact)
-
-        kp.cost = 0.02*pow(omega, 2) + 2000.0*pow(theta, 2) + 0.02*pow(v, 2) + 2000.0*pow(x, 2);
-    }
-
-    template<typename T>
-    static void compute_terminal_cost_gn(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_terminal_cost_impl<T, 0>(kp);
-    }
-
-    template<typename T>
-    static void compute_terminal_cost_exact(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_terminal_cost_impl<T, 1>(kp);
-    }
-
-
-    // --- 4. Compute All (Convenience) ---
-    template<typename T>
-    static void compute(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        update_soft_constraint_weights(kp);
-        compute_dynamics(kp, type, dt);
-        compute_qp_constraints(kp);
-        compute_true_constraints(kp);
-        compute_cost(kp); // Default exact Hessian for backward compatibility.
-    }
-
-    template<typename T>
-    static void compute_exact(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        update_soft_constraint_weights(kp);
-        compute_dynamics(kp, type, dt);
-        compute_qp_constraints(kp);
-        compute_true_constraints(kp);
-        compute_cost_exact(kp); // Exact Hessian
-    }
-
-    // --- 5. Sparse Kernels (Generated) ---
-
-    // --- 6. Fused Riccati Kernel (Generated) ---
-    // Updates kp.Q_bar, R_bar, H_bar, q_bar, r_bar in one go.
-    // Uses Vxx, Vx from next step.
+    // --- 5. Fused Riccati Kernel (Generated) ---
+    // Accumulates A^T*Vxx*A, B^T*Vxx*B, B^T*Vxx*A, A^T*Vx, B^T*Vx into ms_ric.
     template<typename T>
     static void compute_fused_riccati_step(
         const MSMat<T, NX, NX>& Vxx,
         const MSVec<T, NX>& Vx,
-        KnotPoint<T,NX,NU,NC,NP>& kp)
+        const StageLinearization<T, NX, NU, NC>& ms_lin,
+        StageRiccatiWorkspace<T, NX, NU, NC>& ms_ric)
     {
+        (void)Vxx;
+        (void)Vx;
+        (void)ms_lin;
+        (void)ms_ric;
         T P_0_0 = Vxx(0,0);
         T P_0_1 = Vxx(0,1);
         T P_0_2 = Vxx(0,2);
@@ -753,21 +750,21 @@ template<typename T>
         T p_1 = Vx(1);
         T p_2 = Vx(2);
         T p_3 = Vx(3);
-        T A_0_0 = kp.A(0,0);
-        T A_0_1 = kp.A(0,1);
-        T A_0_2 = kp.A(0,2);
-        T A_0_3 = kp.A(0,3);
-        T A_1_1 = kp.A(1,1);
-        T A_1_3 = kp.A(1,3);
-        T A_2_1 = kp.A(2,1);
-        T A_2_2 = kp.A(2,2);
-        T A_2_3 = kp.A(2,3);
-        T A_3_1 = kp.A(3,1);
-        T A_3_3 = kp.A(3,3);
-        T B_0_0 = kp.B(0,0);
-        T B_1_0 = kp.B(1,0);
-        T B_2_0 = kp.B(2,0);
-        T B_3_0 = kp.B(3,0);
+        T A_0_0 = ms_lin.A(0,0);
+        T A_0_1 = ms_lin.A(0,1);
+        T A_0_2 = ms_lin.A(0,2);
+        T A_0_3 = ms_lin.A(0,3);
+        T A_1_1 = ms_lin.A(1,1);
+        T A_1_3 = ms_lin.A(1,3);
+        T A_2_1 = ms_lin.A(2,1);
+        T A_2_2 = ms_lin.A(2,2);
+        T A_2_3 = ms_lin.A(2,3);
+        T A_3_1 = ms_lin.A(3,1);
+        T A_3_3 = ms_lin.A(3,3);
+        T B_0_0 = ms_lin.B(0,0);
+        T B_1_0 = ms_lin.B(1,0);
+        T B_2_0 = ms_lin.B(2,0);
+        T B_3_0 = ms_lin.B(3,0);
 
         // CSE Intermediate Variables
         T tmp_ric0 = A_0_1*P_0_0;
@@ -792,36 +789,37 @@ template<typename T>
         T tmp_ric19 = B_0_0*P_0_3 + B_1_0*P_1_3 + B_2_0*P_2_3 + B_3_0*P_3_3;
 
         // Accumulate Results
-        kp.Q_bar(0,0) += pow(A_0_0, 2)*P_0_0;
-        kp.Q_bar(0,1) += A_0_0*tmp_ric0 + A_0_0*tmp_ric1 + A_0_0*tmp_ric2 + A_0_0*tmp_ric3;
-        kp.Q_bar(0,2) += A_0_0*tmp_ric4 + A_0_0*tmp_ric5;
-        kp.Q_bar(0,3) += A_0_0*tmp_ric6 + A_0_0*tmp_ric7 + A_0_0*tmp_ric8 + A_0_0*tmp_ric9;
-        kp.Q_bar(1,1) += A_0_1*tmp_ric10 + A_1_1*tmp_ric11 + A_2_1*tmp_ric12 + A_3_1*tmp_ric13;
-        kp.Q_bar(1,2) += A_0_2*tmp_ric10 + A_2_2*tmp_ric12;
-        kp.Q_bar(1,3) += A_0_3*tmp_ric10 + A_1_3*tmp_ric11 + A_2_3*tmp_ric12 + A_3_3*tmp_ric13;
-        kp.Q_bar(2,2) += A_0_2*tmp_ric14 + A_2_2*tmp_ric15;
-        kp.Q_bar(2,3) += A_0_3*tmp_ric14 + A_1_3*(A_0_2*P_0_1 + A_2_2*P_1_2) + A_2_3*tmp_ric15 + A_3_3*(A_0_2*P_0_3 + A_2_2*P_2_3);
-        kp.Q_bar(3,3) += A_0_3*(tmp_ric6 + tmp_ric7 + tmp_ric8 + tmp_ric9) + A_1_3*(A_0_3*P_0_1 + A_1_3*P_1_1 + A_2_3*P_1_2 + A_3_3*P_1_3) + A_2_3*(A_0_3*P_0_2 + A_1_3*P_1_2 + A_2_3*P_2_2 + A_3_3*P_2_3) + A_3_3*(A_0_3*P_0_3 + A_1_3*P_1_3 + A_2_3*P_2_3 + A_3_3*P_3_3);
-        kp.R_bar(0,0) += B_0_0*tmp_ric16 + B_1_0*tmp_ric17 + B_2_0*tmp_ric18 + B_3_0*tmp_ric19;
-        kp.H_bar(0,0) += A_0_0*tmp_ric16;
-        kp.H_bar(0,1) += A_0_1*tmp_ric16 + A_1_1*tmp_ric17 + A_2_1*tmp_ric18 + A_3_1*tmp_ric19;
-        kp.H_bar(0,2) += A_0_2*tmp_ric16 + A_2_2*tmp_ric18;
-        kp.H_bar(0,3) += A_0_3*tmp_ric16 + A_1_3*tmp_ric17 + A_2_3*tmp_ric18 + A_3_3*tmp_ric19;
-        kp.q_bar(0,0) += A_0_0*p_0;
-        kp.q_bar(1,0) += A_0_1*p_0 + A_1_1*p_1 + A_2_1*p_2 + A_3_1*p_3;
-        kp.q_bar(2,0) += A_0_2*p_0 + A_2_2*p_2;
-        kp.q_bar(3,0) += A_0_3*p_0 + A_1_3*p_1 + A_2_3*p_2 + A_3_3*p_3;
-        kp.r_bar(0,0) += B_0_0*p_0 + B_1_0*p_1 + B_2_0*p_2 + B_3_0*p_3;
+        ms_ric.Q_bar(0,0) += pow(A_0_0, 2)*P_0_0;
+        ms_ric.Q_bar(0,1) += A_0_0*tmp_ric0 + A_0_0*tmp_ric1 + A_0_0*tmp_ric2 + A_0_0*tmp_ric3;
+        ms_ric.Q_bar(0,2) += A_0_0*tmp_ric4 + A_0_0*tmp_ric5;
+        ms_ric.Q_bar(0,3) += A_0_0*tmp_ric6 + A_0_0*tmp_ric7 + A_0_0*tmp_ric8 + A_0_0*tmp_ric9;
+        ms_ric.Q_bar(1,1) += A_0_1*tmp_ric10 + A_1_1*tmp_ric11 + A_2_1*tmp_ric12 + A_3_1*tmp_ric13;
+        ms_ric.Q_bar(1,2) += A_0_2*tmp_ric10 + A_2_2*tmp_ric12;
+        ms_ric.Q_bar(1,3) += A_0_3*tmp_ric10 + A_1_3*tmp_ric11 + A_2_3*tmp_ric12 + A_3_3*tmp_ric13;
+        ms_ric.Q_bar(2,2) += A_0_2*tmp_ric14 + A_2_2*tmp_ric15;
+        ms_ric.Q_bar(2,3) += A_0_3*tmp_ric14 + A_1_3*(A_0_2*P_0_1 + A_2_2*P_1_2) + A_2_3*tmp_ric15 + A_3_3*(A_0_2*P_0_3 + A_2_2*P_2_3);
+        ms_ric.Q_bar(3,3) += A_0_3*(tmp_ric6 + tmp_ric7 + tmp_ric8 + tmp_ric9) + A_1_3*(A_0_3*P_0_1 + A_1_3*P_1_1 + A_2_3*P_1_2 + A_3_3*P_1_3) + A_2_3*(A_0_3*P_0_2 + A_1_3*P_1_2 + A_2_3*P_2_2 + A_3_3*P_2_3) + A_3_3*(A_0_3*P_0_3 + A_1_3*P_1_3 + A_2_3*P_2_3 + A_3_3*P_3_3);
+        ms_ric.R_bar(0,0) += B_0_0*tmp_ric16 + B_1_0*tmp_ric17 + B_2_0*tmp_ric18 + B_3_0*tmp_ric19;
+        ms_ric.H_bar(0,0) += A_0_0*tmp_ric16;
+        ms_ric.H_bar(0,1) += A_0_1*tmp_ric16 + A_1_1*tmp_ric17 + A_2_1*tmp_ric18 + A_3_1*tmp_ric19;
+        ms_ric.H_bar(0,2) += A_0_2*tmp_ric16 + A_2_2*tmp_ric18;
+        ms_ric.H_bar(0,3) += A_0_3*tmp_ric16 + A_1_3*tmp_ric17 + A_2_3*tmp_ric18 + A_3_3*tmp_ric19;
+        ms_ric.q_bar(0,0) += A_0_0*p_0;
+        ms_ric.q_bar(1,0) += A_0_1*p_0 + A_1_1*p_1 + A_2_1*p_2 + A_3_1*p_3;
+        ms_ric.q_bar(2,0) += A_0_2*p_0 + A_2_2*p_2;
+        ms_ric.q_bar(3,0) += A_0_3*p_0 + A_1_3*p_1 + A_2_3*p_2 + A_3_3*p_3;
+        ms_ric.r_bar(0,0) += B_0_0*p_0 + B_1_0*p_1 + B_2_0*p_2 + B_3_0*p_3;
 
         // Fill Lower Triangles (Symmetry)
-        kp.Q_bar(1,0) = kp.Q_bar(0,1);
-        kp.Q_bar(2,0) = kp.Q_bar(0,2);
-        kp.Q_bar(3,0) = kp.Q_bar(0,3);
-        kp.Q_bar(2,1) = kp.Q_bar(1,2);
-        kp.Q_bar(3,1) = kp.Q_bar(1,3);
-        kp.Q_bar(3,2) = kp.Q_bar(2,3);
+        ms_ric.Q_bar(1,0) = ms_ric.Q_bar(0,1);
+        ms_ric.Q_bar(2,0) = ms_ric.Q_bar(0,2);
+        ms_ric.Q_bar(3,0) = ms_ric.Q_bar(0,3);
+        ms_ric.Q_bar(2,1) = ms_ric.Q_bar(1,2);
+        ms_ric.Q_bar(3,1) = ms_ric.Q_bar(1,3);
+        ms_ric.Q_bar(3,2) = ms_ric.Q_bar(2,3);
 
     }
 
 };
-}
+
+} // namespace minisolver

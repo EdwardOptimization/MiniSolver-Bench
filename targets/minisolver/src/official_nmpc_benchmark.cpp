@@ -468,9 +468,54 @@ struct ChainMassModel {
         const MSVec<T, NP>& p) {
         static_assert(std::is_same_v<T, double>, "ChainMassModel only supports double evaluation");
         MSVec<double, NX> f;
-        MSMat<double, NX, NX> fx;
-        MSMat<double, NX, NU> fu;
-        continuous_eval(x, u, p, f, fx, fu);
+        set_zero_vector(f);
+
+        for (int i = 0; i < VEL_DIM; ++i) {
+            f(i) = x(POS_DIM + i);
+        }
+        for (int i = 0; i < NU; ++i) {
+            f(VEL_DIM + i) = u(i);
+        }
+        for (int i = 0; i < M; ++i) {
+            f(POS_DIM + 3 * i + 2) = -9.81 + p(P_DIST + 3 * i + 2);
+            f(POS_DIM + 3 * i + 0) = p(P_DIST + 3 * i + 0);
+            f(POS_DIM + 3 * i + 1) = p(P_DIST + 3 * i + 1);
+        }
+
+        const double k = spring / mass;
+        for (int seg = 0; seg < M + 1; ++seg) {
+            std::array<double, 3> dist{};
+            const int right_pos = 3 * seg;
+            if (seg == 0) {
+                for (int a = 0; a < 3; ++a) {
+                    dist[static_cast<size_t>(a)] = x(right_pos + a);
+                }
+            } else {
+                const int left_pos = 3 * (seg - 1);
+                for (int a = 0; a < 3; ++a) {
+                    dist[static_cast<size_t>(a)] = x(right_pos + a) - x(left_pos + a);
+                }
+            }
+
+            double norm_sq = 0.0;
+            for (double value : dist) {
+                norm_sq += value * value;
+            }
+            const double norm = std::sqrt(std::max(norm_sq, 1e-12));
+            const double scale = k * (1.0 - rest_length / norm);
+            if (seg < M) {
+                const int acc_row = POS_DIM + 3 * seg;
+                for (int a = 0; a < 3; ++a) {
+                    f(acc_row + a) -= scale * dist[static_cast<size_t>(a)];
+                }
+            }
+            if (seg > 0) {
+                const int acc_row = POS_DIM + 3 * (seg - 1);
+                for (int a = 0; a < 3; ++a) {
+                    f(acc_row + a) += scale * dist[static_cast<size_t>(a)];
+                }
+            }
+        }
         return f;
     }
 
@@ -482,88 +527,123 @@ struct ChainMassModel {
         double dt,
         IntegratorType /*type*/) {
         static_assert(std::is_same_v<T, double>, "ChainMassModel only supports double evaluation");
-        auto eval = [](const auto& xv, const auto& uv, const auto& pv, auto& f, auto& fx, auto& fu) {
-            continuous_eval(xv, uv, pv, f, fx, fu);
-        };
-        return rk4_step<NX, NU, NP>(x, u, p, dt, eval, nullptr, nullptr);
+        const auto k1 = dynamics_continuous(x, u, p);
+        const auto k2 = dynamics_continuous<T>(x + k1 * (0.5 * dt), u, p);
+        const auto k3 = dynamics_continuous<T>(x + k2 * (0.5 * dt), u, p);
+        const auto k4 = dynamics_continuous<T>(x + k3 * dt, u, p);
+        return x + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (dt / 6.0);
     }
 
     template <typename T>
-    static void compute_dynamics(KnotPoint<T, NX, NU, NC, NP>& kp, IntegratorType /*type*/, double dt) {
+    static void eval_stage_values(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob) {
+        iter.g_unscaled(0) = iter.u(0) - 1.0;
+        iter.g_unscaled(1) = -1.0 - iter.u(0);
+        iter.g_unscaled(2) = iter.u(1) - 1.0;
+        iter.g_unscaled(3) = -1.0 - iter.u(1);
+        iter.g_unscaled(4) = iter.u(2) - 1.0;
+        iter.g_unscaled(5) = -1.0 - iter.u(2);
+        iter.g_unscaled(6) = chain_mass_y_pos_wall - iter.x(1);
+        iter.g_unscaled(7) = chain_mass_y_pos_wall - iter.x(4);
+        iter.g_unscaled(8) = chain_mass_y_pos_wall - iter.x(7);
+        iter.g_unscaled(9) = chain_mass_y_pos_wall - iter.x(10);
+        iter.g_true = iter.g_unscaled;
+        iter.g_val = iter.g_unscaled;
+
+        double cost_sum = 0.0;
+        for (int i = 0; i < NX; ++i) {
+            const double diff = iter.x(i) - prob.p(P_XREF + i);
+            cost_sum += 0.5 * prob.p(P_WX + i) * diff * diff;
+        }
+        for (int i = 0; i < NU; ++i) {
+            cost_sum += 0.5 * prob.p(P_WU + i) * iter.u(i) * iter.u(i);
+        }
+        iter.cost_unscaled = cost_sum;
+        iter.cost = cost_sum;
+    }
+
+    template <typename T>
+    static void eval_terminal_values(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob) {
+        eval_stage_values<T>(iter, prob);
+    }
+
+    template <typename T>
+    static void eval_dynamics_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        IntegratorType /*type*/,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& lin) {
         static_assert(std::is_same_v<T, double>, "ChainMassModel only supports double evaluation");
         auto eval = [](const auto& xv, const auto& uv, const auto& pv, auto& f, auto& fx, auto& fu) {
             continuous_eval(xv, uv, pv, f, fx, fu);
         };
-        kp.f_resid = rk4_step<NX, NU, NP>(kp.x, kp.u, kp.p, dt, eval, &kp.A, &kp.B);
+        (void)rk4_step<NX, NU, NP>(iter.x, iter.u, prob.p, dt, eval, &lin.A, &lin.B);
     }
 
     template <typename T>
-    static void compute_constraints(KnotPoint<T, NX, NU, NC, NP>& kp) {
-        kp.g_val(0) = kp.u(0) - 1.0;
-        kp.g_val(1) = -1.0 - kp.u(0);
-        kp.g_val(2) = kp.u(1) - 1.0;
-        kp.g_val(3) = -1.0 - kp.u(1);
-        kp.g_val(4) = kp.u(2) - 1.0;
-        kp.g_val(5) = -1.0 - kp.u(2);
-        kp.g_val(6) = chain_mass_y_pos_wall - kp.x(1);
-        kp.g_val(7) = chain_mass_y_pos_wall - kp.x(4);
-        kp.g_val(8) = chain_mass_y_pos_wall - kp.x(7);
-        kp.g_val(9) = chain_mass_y_pos_wall - kp.x(10);
-
-        set_zero_matrix(kp.C);
-        set_zero_matrix(kp.D);
-        kp.D(0, 0) = 1.0;
-        kp.D(1, 0) = -1.0;
-        kp.D(2, 1) = 1.0;
-        kp.D(3, 1) = -1.0;
-        kp.D(4, 2) = 1.0;
-        kp.D(5, 2) = -1.0;
-        kp.C(6, 1) = -1.0;
-        kp.C(7, 4) = -1.0;
-        kp.C(8, 7) = -1.0;
-        kp.C(9, 10) = -1.0;
+    static void eval_dynamics_combined(
+        StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        IntegratorType /*type*/,
+        double dt,
+        StageLinearization<T, NX, NU, NC>& lin) {
+        static_assert(std::is_same_v<T, double>, "ChainMassModel only supports double evaluation");
+        auto eval = [](const auto& xv, const auto& uv, const auto& pv, auto& f, auto& fx, auto& fu) {
+            continuous_eval(xv, uv, pv, f, fx, fu);
+        };
+        iter.f_resid = rk4_step<NX, NU, NP>(iter.x, iter.u, prob.p, dt, eval, &lin.A, &lin.B);
     }
 
-    template <typename T>
-    static void compute_cost_exact(KnotPoint<T, NX, NU, NC, NP>& kp) {
-        kp.cost = 0.0;
-        set_zero_vector(kp.q);
-        set_zero_vector(kp.r);
-        set_zero_matrix(kp.Q);
-        set_zero_matrix(kp.R);
-        set_zero_matrix(kp.H);
+    template <typename T, int Mode = 1>
+    static void eval_stage_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        StageLinearization<T, NX, NU, NC>& lin) {
+        set_zero_matrix(lin.C);
+        set_zero_matrix(lin.D);
+        lin.D(0, 0) = 1.0;
+        lin.D(1, 0) = -1.0;
+        lin.D(2, 1) = 1.0;
+        lin.D(3, 1) = -1.0;
+        lin.D(4, 2) = 1.0;
+        lin.D(5, 2) = -1.0;
+        lin.C(6, 1) = -1.0;
+        lin.C(7, 4) = -1.0;
+        lin.C(8, 7) = -1.0;
+        lin.C(9, 10) = -1.0;
+
+        set_zero_vector(lin.q);
+        set_zero_vector(lin.r);
+        set_zero_matrix(lin.Q);
+        set_zero_matrix(lin.R);
+        set_zero_matrix(lin.H);
 
         for (int i = 0; i < NX; ++i) {
-            const double ref = kp.p(P_XREF + i);
-            const double weight = kp.p(P_WX + i);
-            const double diff = kp.x(i) - ref;
-            kp.cost += 0.5 * weight * diff * diff;
-            kp.q(i) = weight * diff;
-            kp.Q(i, i) = weight;
+            const double ref = prob.p(P_XREF + i);
+            const double weight = prob.p(P_WX + i);
+            lin.q(i) = weight * (iter.x(i) - ref);
+            lin.Q(i, i) = weight;
         }
         for (int i = 0; i < NU; ++i) {
-            const double weight = kp.p(P_WU + i);
-            kp.cost += 0.5 * weight * kp.u(i) * kp.u(i);
-            kp.r(i) = weight * kp.u(i);
-            kp.R(i, i) = weight;
+            const double weight = prob.p(P_WU + i);
+            lin.r(i) = weight * iter.u(i);
+            lin.R(i, i) = weight;
         }
     }
 
-    template <typename T>
-    static void compute_cost_gn(KnotPoint<T, NX, NU, NC, NP>& kp) {
-        compute_cost_exact(kp);
-    }
-
-    template <typename T>
-    static void compute_cost(KnotPoint<T, NX, NU, NC, NP>& kp) {
-        compute_cost_exact(kp);
-    }
-
-    template <typename T>
-    static void compute(KnotPoint<T, NX, NU, NC, NP>& kp, IntegratorType type, double dt) {
-        compute_cost(kp);
-        compute_dynamics(kp, type, dt);
-        compute_constraints(kp);
+    template <typename T, int Mode = 1>
+    static void eval_terminal_linearization(
+        const StageIterate<T, NX, NU, NC>& iter,
+        const StageProblemData<T, NC, NP>& prob,
+        StageLinearization<T, NX, NU, NC>& lin) {
+        eval_stage_linearization<T, Mode>(iter, prob, lin);
+        set_zero_matrix(lin.D);
+        set_zero_vector(lin.r);
+        set_zero_matrix(lin.R);
     }
 };
 #endif
@@ -1086,12 +1166,11 @@ std::array<double, RaceCarsModel::NX> integrate_race_closed_loop_state(
         MSVec<double, RaceCarsModel::NP> p;
         p.setZero();
         fill_race_track_parameter_vector(p, sub_state(0));
-        sub_state = RaceCarsModel::integrate(
+        sub_state = RaceCarsModel::integrate_single_step(
             sub_state,
             control,
             p,
-            sub_dt,
-            IntegratorType::RUNGE_KUTTA_4);
+            sub_dt);
     }
     return to_array(sub_state);
 }

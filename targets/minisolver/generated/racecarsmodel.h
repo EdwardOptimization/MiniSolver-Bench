@@ -28,23 +28,18 @@ struct RaceCarsModel {
     static constexpr bool any_l2_constraints = false;
 
     template <typename T>
-    static void update_l1_soft_constraint_weights(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        kp.l1_weight.setZero();
-        kp.l1_weight(0) = T(100.0);
-        kp.l1_weight(1) = T(100.0);
-        kp.l1_weight(2) = T(100.0);
-        kp.l1_weight(3) = T(100.0);
-        kp.l1_weight(4) = T(100.0);
-        kp.l1_weight(5) = T(100.0);
-        kp.l1_weight(6) = T(100.0);
-        kp.l1_weight(7) = T(100.0);
-        kp.l1_weight(8) = T(100.0);
-        kp.l1_weight(9) = T(100.0);
-    }
-
-    template <typename T>
-    static void update_soft_constraint_weights(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        update_l1_soft_constraint_weights<T>(kp);
+    static void update_soft_constraint_weights(StageProblemData<T,NC,NP>& prob) {
+        prob.l1_weight.setZero();
+        prob.l1_weight(0) = T(100.0);
+        prob.l1_weight(1) = T(100.0);
+        prob.l1_weight(2) = T(100.0);
+        prob.l1_weight(3) = T(100.0);
+        prob.l1_weight(4) = T(100.0);
+        prob.l1_weight(5) = T(100.0);
+        prob.l1_weight(6) = T(100.0);
+        prob.l1_weight(7) = T(100.0);
+        prob.l1_weight(8) = T(100.0);
+        prob.l1_weight(9) = T(100.0);
     }
 
 
@@ -1449,16 +1444,14 @@ ppoly_race_kappa_d1(s);
         T delta = x_in(5);
         T derD = u_in(0);
         T derDelta = u_in(1);
-        const auto ppoly_race_kappa = [&](const T& value) { return callback_race_kappa(p_in, value); };
+        const T kappa_s = callback_race_kappa(p_in, s);
+        const T denom_s = T(1.0) - n * kappa_s;
+        const T cos_heading = cos(alpha + 0.5 * delta);
 
         MSVec<T, NX> xdot;
-        xdot(0) = /* Not supported in C: */
-/* ppoly_race_kappa */
-v*cos(alpha + 0.5*delta)/(-n*ppoly_race_kappa(s) + 1.0);
-        xdot(1) = v*sin(alpha + 0.5*delta);
-        xdot(2) = /* Not supported in C: */
-/* ppoly_race_kappa */
-15.5*delta*v - v*cos(alpha + 0.5*delta)*ppoly_race_kappa(s)/(-n*ppoly_race_kappa(s) + 1.0);
+        xdot(0) = v * cos_heading / denom_s;
+        xdot(1) = v * sin(alpha + 0.5 * delta);
+        xdot(2) = 15.5 * delta * v - v * cos_heading * kappa_s / denom_s;
         xdot(3) = (23.255813953488374*D*(0.28000000000000003 - 0.050000000000000003*v) - 0.13953488372093026*pow(v, 2) - 0.2558139534883721*tanh(5.0*v))*cos(0.5*delta);
         xdot(4) = derD;
         xdot(5) = derDelta;
@@ -1506,30 +1499,114 @@ v*cos(alpha + 0.5*delta)/(-n*ppoly_race_kappa(s) + 1.0);
                 return x + k * dt;
             }
 
-            // Fallback for others to RK4 or appropriate handling
-            default: // RK4 Explicit (Default)
+            // Fallback for others to 3-substep RK4 matching discrete prediction dynamics
+            default: // RK4 Explicit (3 substeps per interval)
             {
-               auto k1 = dynamics_continuous(x, u, p);
-               auto k2 = dynamics_continuous<T>(x + k1 * (0.5 * dt), u, p);
-               auto k3 = dynamics_continuous<T>(x + k2 * (0.5 * dt), u, p);
-               auto k4 = dynamics_continuous<T>(x + k3 * dt, u, p);
-               return x + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (dt / 6.0);
+               MSVec<T, NX> x_sub = x;
+               const double sub_dt = dt / 3.0;
+               for (int substep = 0; substep < 3; ++substep) {
+                   auto k1 = dynamics_continuous(x_sub, u, p);
+                   auto k2 = dynamics_continuous<T>(x_sub + k1 * (0.5 * sub_dt), u, p);
+                   auto k3 = dynamics_continuous<T>(x_sub + k2 * (0.5 * sub_dt), u, p);
+                   auto k4 = dynamics_continuous<T>(x_sub + k3 * sub_dt, u, p);
+                   x_sub = x_sub + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (sub_dt / 6.0);
+               }
+               return x_sub;
             }
         }
     }
 
-    // --- 1. Compute Dynamics (f_resid, A, B) ---
     template<typename T>
-    static void compute_dynamics(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        T s = kp.x(0);
-        T n = kp.x(1);
-        T alpha = kp.x(2);
-        T v = kp.x(3);
-        T D = kp.x(4);
-        T delta = kp.x(5);
-        T derD = kp.u(0);
-        T derDelta = kp.u(1);
+    static MSVec<T, NX> integrate_single_step(
+        const MSVec<T, NX>& x,
+        const MSVec<T, NU>& u,
+        const MSVec<T, NP>& p,
+        double sub_dt)
+    {
+        auto k1 = dynamics_continuous(x, u, p);
+        auto k2 = dynamics_continuous<T>(x + k1 * (0.5 * sub_dt), u, p);
+        auto k3 = dynamics_continuous<T>(x + k2 * (0.5 * sub_dt), u, p);
+        auto k4 = dynamics_continuous<T>(x + k3 * sub_dt, u, p);
+        return x + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (sub_dt / 6.0);
+    }
 
+    // --- 1. Value-Only Evaluation (Stage & Terminal) ---
+    template<typename T>
+    static void eval_stage_values(
+        StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob)
+    {
+        const T s = iter.x(0);
+        const T n = iter.x(1);
+        const T alpha = iter.x(2);
+        const T v = iter.x(3);
+        const T D = iter.x(4);
+        const T delta = iter.x(5);
+        const T derD = iter.u(0);
+        const T derDelta = iter.u(1);
+
+        const T tmp_c0 = pow(v, 2);
+        const T tmp_c1 = 0.13953488372093026*tmp_c0;
+        const T tmp_c2 = tanh(5.0*v);
+        const T tmp_c3 = 0.2558139534883721*tmp_c2;
+        const T tmp_c4 = 0.28000000000000003 - 0.050000000000000003*v;
+        const T tmp_c5 = 23.255813953488374*D*tmp_c4;
+        const T tmp_c6 = 15.5*tmp_c0;
+        const T tmp_c7 = D*tmp_c4 - 0.0060000000000000001*tmp_c0 - 0.010999999999999999*tmp_c2;
+        const T tmp_c8 = 0.5*delta;
+        const T tmp_c9 = 23.255813953488374*sin(tmp_c8);
+        const T tmp_c10 = delta*tmp_c6 + tmp_c7*tmp_c9;
+
+        iter.g_unscaled(0) = -tmp_c1 - tmp_c3 + tmp_c5 - 4.0;
+        iter.g_unscaled(1) = tmp_c1 + tmp_c3 - tmp_c5 - 4.0;
+        iter.g_unscaled(2) = tmp_c10 - 4.0;
+        iter.g_unscaled(3) = -tmp_c10 - 4.0;
+        iter.g_unscaled(4) = n - 0.12;
+        iter.g_unscaled(5) = -n - 0.12;
+        iter.g_unscaled(6) = D - 1.0;
+        iter.g_unscaled(7) = -D - 1.0;
+        iter.g_unscaled(8) = delta - 0.40000000000000002;
+        iter.g_unscaled(9) = -delta - 0.40000000000000002;
+        iter.g_unscaled(10) = derD - 10.0;
+        iter.g_unscaled(11) = -derD - 10.0;
+        iter.g_unscaled(12) = derDelta - 2.0;
+        iter.g_unscaled(13) = -derDelta - 2.0;
+        iter.g_true = iter.g_unscaled;
+        iter.g_val = iter.g_unscaled;
+
+        const T ds0 = s - prob.p(0);
+        const T ds1 = n - prob.p(1);
+        const T ds2 = alpha - prob.p(2);
+        const T ds3 = v - prob.p(3);
+        const T ds4 = D - prob.p(4);
+        const T ds5 = delta - prob.p(5);
+        const T du0 = derD - prob.p(6);
+        const T du1 = derDelta - prob.p(7);
+        iter.cost_unscaled = T(0.5) * (prob.p(8)*ds0*ds0 + prob.p(9)*ds1*ds1 + prob.p(10)*ds2*ds2
+            + prob.p(11)*ds3*ds3 + prob.p(12)*ds4*ds4 + prob.p(13)*ds5*ds5
+            + prob.p(14)*du0*du0 + prob.p(15)*du1*du1);
+        iter.cost = iter.cost_unscaled;
+    }
+
+    template<typename T>
+    static void eval_terminal_values(
+        StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob)
+    {
+        eval_stage_values<T>(iter, prob);
+    }
+
+    // --- 2. Discrete Dynamics Linearization & Combined Evaluation ---
+    template<typename T, bool WriteResidual>
+    static void eval_dynamics_impl(
+        const StageIterate<T,NX,NU,NC>& iter,
+        StageIterate<T,NX,NU,NC>* out_iter,
+        const StageProblemData<T,NC,NP>& prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        (void)out_iter;
         switch(type) {
             case IntegratorType::EULER_EXPLICIT:
             case IntegratorType::EULER_IMPLICIT:
@@ -1537,12 +1614,14 @@ v*cos(alpha + 0.5*delta)/(-n*ppoly_race_kappa(s) + 1.0);
                 MSVec<T, NX> f1;
                 MSMat<T, NX, NX> fx1;
                 MSMat<T, NX, NU> fu1;
-                continuous_eval(kp.x, kp.u, kp.p, f1, fx1, fu1);
+                continuous_eval(iter.x, iter.u, prob.p, f1, fx1, fu1);
                 MSMat<T, NX, NX> I;
                 MatOps::setIdentity(I);
-                kp.f_resid = kp.x + f1 * dt;
-                kp.A = I + fx1 * dt;
-                kp.B = fu1 * dt;
+                if constexpr (WriteResidual) {
+                    out_iter->f_resid = iter.x + f1 * dt;
+                }
+                lin.A = I + fx1 * dt;
+                lin.B = fu1 * dt;
                 break;
             }
             case IntegratorType::RUNGE_KUTTA_2:
@@ -1556,23 +1635,25 @@ v*cos(alpha + 0.5*delta)/(-n*ppoly_race_kappa(s) + 1.0);
                 MSMat<T, NX, NU> fu2;
                 MSMat<T, NX, NX> I;
                 MatOps::setIdentity(I);
-                continuous_eval(kp.x, kp.u, kp.p, k1, fx1, fu1);
-                const MSVec<T, NX> x2 = kp.x + k1 * (0.5 * dt);
+                continuous_eval(iter.x, iter.u, prob.p, k1, fx1, fu1);
+                const MSVec<T, NX> x2 = iter.x + k1 * (0.5 * dt);
                 const MSMat<T, NX, NX> dx2_dx = I + fx1 * (0.5 * dt);
                 const MSMat<T, NX, NU> dx2_du = fu1 * (0.5 * dt);
-                continuous_eval(x2, kp.u, kp.p, k2, fx2, fu2);
+                continuous_eval(x2, iter.u, prob.p, k2, fx2, fu2);
                 const MSMat<T, NX, NX> dk2_dx = fx2 * dx2_dx;
                 const MSMat<T, NX, NU> dk2_du = fx2 * dx2_du + fu2;
-                kp.f_resid = kp.x + k2 * dt;
-                kp.A = I + dk2_dx * dt;
-                kp.B = dk2_du * dt;
+                if constexpr (WriteResidual) {
+                    out_iter->f_resid = iter.x + k2 * dt;
+                }
+                lin.A = I + dk2_dx * dt;
+                lin.B = dk2_du * dt;
                 break;
             }
             case IntegratorType::RUNGE_KUTTA_4:
             case IntegratorType::GAUSS_LEGENDRE_4:
             default:
             {
-                MSVec<T, NX> x_sub = kp.x;
+                MSVec<T, NX> x_sub = iter.x;
                 MSMat<T, NX, NX> A_total;
                 MSMat<T, NX, NU> B_total;
                 MatOps::setIdentity(A_total);
@@ -1581,348 +1662,178 @@ v*cos(alpha + 0.5*delta)/(-n*ppoly_race_kappa(s) + 1.0);
                 for (int substep = 0; substep < 3; ++substep) {
                     MSMat<T, NX, NX> A_step;
                     MSMat<T, NX, NU> B_step;
-                    x_sub = rk4_step<T>(x_sub, kp.u, kp.p, sub_dt, &A_step, &B_step);
+                    x_sub = rk4_step<T>(x_sub, iter.u, prob.p, sub_dt, &A_step, &B_step);
                     B_total = A_step * B_total + B_step;
                     A_total = A_step * A_total;
                 }
-                kp.f_resid = x_sub;
-                kp.A = A_total;
-                kp.B = B_total;
+                if constexpr (WriteResidual) {
+                    out_iter->f_resid = x_sub;
+                }
+                lin.A = A_total;
+                lin.B = B_total;
                 break;
             }
         }
     }
 
-    // --- 2. Compute Constraints (g_val, C, D) ---
     template<typename T>
-    static void compute_constraints(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        T n = kp.x(1);
-        T v = kp.x(3);
-        T D = kp.x(4);
-        T delta = kp.x(5);
-        T derD = kp.u(0);
-        T derDelta = kp.u(1);
-
-        // --- Special Constraints Pre-Calculation ---
-
-        T tmp_c0 = pow(v, 2);
-        T tmp_c1 = 0.13953488372093026*tmp_c0;
-        T tmp_c2 = tanh(5.0*v);
-        T tmp_c3 = 0.2558139534883721*tmp_c2;
-        T tmp_c4 = 0.28000000000000003 - 0.050000000000000003*v;
-        T tmp_c5 = 23.255813953488374*D*tmp_c4;
-        T tmp_c6 = 15.5*tmp_c0;
-        T tmp_c7 = D*tmp_c4 - 0.0060000000000000001*tmp_c0 - 0.010999999999999999*tmp_c2;
-        T tmp_c8 = 0.5*delta;
-        T tmp_c9 = 23.255813953488374*sin(tmp_c8);
-        T tmp_c10 = delta*tmp_c6 + tmp_c7*tmp_c9;
-        T tmp_c11 = pow(tmp_c2, 2);
-        T tmp_c12 = 1.1627906976744187*D - 1.2790697674418605*tmp_c11 + 0.27906976744186052*v + 1.2790697674418605;
-        T tmp_c13 = 1.1627906976744187*v - 6.5116279069767451;
-        T tmp_c14 = 31.0*delta*v + tmp_c9*(-0.050000000000000003*D + 0.054999999999999993*tmp_c11 - 0.012*v - 0.054999999999999993);
-        T tmp_c15 = tmp_c4*tmp_c9;
-        T tmp_c16 = tmp_c6 + 11.627906976744187*tmp_c7*cos(tmp_c8);
-
-        // g_val
-        kp.g_val(0,0) = -tmp_c1 - tmp_c3 + tmp_c5 - 4.0;
-        kp.g_val(1,0) = tmp_c1 + tmp_c3 - tmp_c5 - 4.0;
-        kp.g_val(2,0) = tmp_c10 - 4.0;
-        kp.g_val(3,0) = -tmp_c10 - 4.0;
-        kp.g_val(4,0) = n - 0.12;
-        kp.g_val(5,0) = -n - 0.12;
-        kp.g_val(6,0) = D - 1.0;
-        kp.g_val(7,0) = -D - 1.0;
-        kp.g_val(8,0) = delta - 0.40000000000000002;
-        kp.g_val(9,0) = -delta - 0.40000000000000002;
-        kp.g_val(10,0) = derD - 10.0;
-        kp.g_val(11,0) = -derD - 10.0;
-        kp.g_val(12,0) = derDelta - 2.0;
-        kp.g_val(13,0) = -derDelta - 2.0;
-
-        // C
-        kp.C(0,0) = 0;
-        kp.C(0,1) = 0;
-        kp.C(0,2) = 0;
-        kp.C(0,3) = -tmp_c12;
-        kp.C(0,4) = -tmp_c13;
-        kp.C(0,5) = 0;
-        kp.C(1,0) = 0;
-        kp.C(1,1) = 0;
-        kp.C(1,2) = 0;
-        kp.C(1,3) = tmp_c12;
-        kp.C(1,4) = tmp_c13;
-        kp.C(1,5) = 0;
-        kp.C(2,0) = 0;
-        kp.C(2,1) = 0;
-        kp.C(2,2) = 0;
-        kp.C(2,3) = tmp_c14;
-        kp.C(2,4) = tmp_c15;
-        kp.C(2,5) = tmp_c16;
-        kp.C(3,0) = 0;
-        kp.C(3,1) = 0;
-        kp.C(3,2) = 0;
-        kp.C(3,3) = -tmp_c14;
-        kp.C(3,4) = -tmp_c15;
-        kp.C(3,5) = -tmp_c16;
-        kp.C(4,0) = 0;
-        kp.C(4,1) = 1;
-        kp.C(4,2) = 0;
-        kp.C(4,3) = 0;
-        kp.C(4,4) = 0;
-        kp.C(4,5) = 0;
-        kp.C(5,0) = 0;
-        kp.C(5,1) = -1;
-        kp.C(5,2) = 0;
-        kp.C(5,3) = 0;
-        kp.C(5,4) = 0;
-        kp.C(5,5) = 0;
-        kp.C(6,0) = 0;
-        kp.C(6,1) = 0;
-        kp.C(6,2) = 0;
-        kp.C(6,3) = 0;
-        kp.C(6,4) = 1;
-        kp.C(6,5) = 0;
-        kp.C(7,0) = 0;
-        kp.C(7,1) = 0;
-        kp.C(7,2) = 0;
-        kp.C(7,3) = 0;
-        kp.C(7,4) = -1;
-        kp.C(7,5) = 0;
-        kp.C(8,0) = 0;
-        kp.C(8,1) = 0;
-        kp.C(8,2) = 0;
-        kp.C(8,3) = 0;
-        kp.C(8,4) = 0;
-        kp.C(8,5) = 1;
-        kp.C(9,0) = 0;
-        kp.C(9,1) = 0;
-        kp.C(9,2) = 0;
-        kp.C(9,3) = 0;
-        kp.C(9,4) = 0;
-        kp.C(9,5) = -1;
-        kp.C(10,0) = 0;
-        kp.C(10,1) = 0;
-        kp.C(10,2) = 0;
-        kp.C(10,3) = 0;
-        kp.C(10,4) = 0;
-        kp.C(10,5) = 0;
-        kp.C(11,0) = 0;
-        kp.C(11,1) = 0;
-        kp.C(11,2) = 0;
-        kp.C(11,3) = 0;
-        kp.C(11,4) = 0;
-        kp.C(11,5) = 0;
-        kp.C(12,0) = 0;
-        kp.C(12,1) = 0;
-        kp.C(12,2) = 0;
-        kp.C(12,3) = 0;
-        kp.C(12,4) = 0;
-        kp.C(12,5) = 0;
-        kp.C(13,0) = 0;
-        kp.C(13,1) = 0;
-        kp.C(13,2) = 0;
-        kp.C(13,3) = 0;
-        kp.C(13,4) = 0;
-        kp.C(13,5) = 0;
-
-        // D
-        kp.D(0,0) = 0;
-        kp.D(0,1) = 0;
-        kp.D(1,0) = 0;
-        kp.D(1,1) = 0;
-        kp.D(2,0) = 0;
-        kp.D(2,1) = 0;
-        kp.D(3,0) = 0;
-        kp.D(3,1) = 0;
-        kp.D(4,0) = 0;
-        kp.D(4,1) = 0;
-        kp.D(5,0) = 0;
-        kp.D(5,1) = 0;
-        kp.D(6,0) = 0;
-        kp.D(6,1) = 0;
-        kp.D(7,0) = 0;
-        kp.D(7,1) = 0;
-        kp.D(8,0) = 0;
-        kp.D(8,1) = 0;
-        kp.D(9,0) = 0;
-        kp.D(9,1) = 0;
-        kp.D(10,0) = 1;
-        kp.D(10,1) = 0;
-        kp.D(11,0) = -1;
-        kp.D(11,1) = 0;
-        kp.D(12,0) = 0;
-        kp.D(12,1) = 1;
-        kp.D(13,0) = 0;
-        kp.D(13,1) = -1;
-
-    }
-
-    // --- 3. Compute Cost (Implemented via template for Exact/GN) ---
-    template<typename T, int Mode>
-    static void compute_cost_impl(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        T s = kp.x(0);
-        T n = kp.x(1);
-        T alpha = kp.x(2);
-        T v = kp.x(3);
-        T D = kp.x(4);
-        T delta = kp.x(5);
-        T derD = kp.u(0);
-        T derDelta = kp.u(1);
-        T xref0 = kp.p(0);
-        T xref1 = kp.p(1);
-        T xref2 = kp.p(2);
-        T xref3 = kp.p(3);
-        T xref4 = kp.p(4);
-        T xref5 = kp.p(5);
-        T uref0 = kp.p(6);
-        T uref1 = kp.p(7);
-        T wx0 = kp.p(8);
-        T wx1 = kp.p(9);
-        T wx2 = kp.p(10);
-        T wx3 = kp.p(11);
-        T wx4 = kp.p(12);
-        T wx5 = kp.p(13);
-        T wu0 = kp.p(14);
-        T wu1 = kp.p(15);
-        T lam_0 = kp.lam(0);
-        T lam_1 = kp.lam(1);
-        T lam_2 = kp.lam(2);
-        T lam_3 = kp.lam(3);
-
-        T tmp_j0 = (1.0/2.0)*wx0;
-        T tmp_j1 = (1.0/2.0)*wx1;
-        T tmp_j2 = (1.0/2.0)*wx2;
-        T tmp_j3 = (1.0/2.0)*wx3;
-        T tmp_j4 = (1.0/2.0)*wx4;
-        T tmp_j5 = (1.0/2.0)*wx5;
-        T tmp_j6 = (1.0/2.0)*wu0;
-        T tmp_j7 = (1.0/2.0)*wu1;
-        T tmp_j8 = tanh(5.0*v);
-        T tmp_j9 = pow(tmp_j8, 2);
-        T tmp_j10 = tmp_j8*(10.0 - 10.0*tmp_j9);
-        T tmp_j11 = 1.2790697674418605*tmp_j10 - 0.27906976744186052;
-        T tmp_j12 = 0.5*delta;
-        T tmp_j13 = sin(tmp_j12);
-        T tmp_j14 = 31.0*delta + 23.255813953488374*tmp_j13*(0.054999999999999993*tmp_j10 - 0.012);
-        T tmp_j15 = -1.1627906976744187*lam_0 + 1.1627906976744187*lam_1 - 1.1627906976744187*lam_2*tmp_j13 + 1.1627906976744187*lam_3*tmp_j13;
-        T tmp_j16 = 11.627906976744187*cos(tmp_j12);
-        T tmp_j17 = tmp_j16*(-0.050000000000000003*D + 0.054999999999999993*tmp_j9 - 0.012*v - 0.054999999999999993) + 31.0*v;
-        T tmp_j18 = lam_2*tmp_j17 - lam_3*tmp_j17;
-        T tmp_j19 = 0.28000000000000003 - 0.050000000000000003*v;
-        T tmp_j20 = tmp_j16*tmp_j19;
-        T tmp_j21 = lam_2*tmp_j20 - lam_3*tmp_j20;
-        T tmp_j22 = D*tmp_j19 - 0.010999999999999999*tmp_j8 - 0.0060000000000000001*pow(v, 2);
-
-        // q
-        kp.q(0,0) = tmp_j0*(2*s - 2*xref0);
-        kp.q(1,0) = tmp_j1*(2*n - 2*xref1);
-        kp.q(2,0) = tmp_j2*(2*alpha - 2*xref2);
-        kp.q(3,0) = tmp_j3*(2*v - 2*xref3);
-        kp.q(4,0) = tmp_j4*(2*D - 2*xref4);
-        kp.q(5,0) = tmp_j5*(2*delta - 2*xref5);
-
-        // r
-        kp.r(0,0) = tmp_j6*(2*derD - 2*uref0);
-        kp.r(1,0) = tmp_j7*(2*derDelta - 2*uref1);
-
-        // Q (Mode 0=GN, 1=Exact)
-        kp.Q(0,0) = wx0;
-        kp.Q(0,1) = 0;
-        kp.Q(0,2) = 0;
-        kp.Q(0,3) = 0;
-        kp.Q(0,4) = 0;
-        kp.Q(0,5) = 0;
-        kp.Q(1,0) = 0;
-        kp.Q(1,1) = wx1;
-        kp.Q(1,2) = 0;
-        kp.Q(1,3) = 0;
-        kp.Q(1,4) = 0;
-        kp.Q(1,5) = 0;
-        kp.Q(2,0) = 0;
-        kp.Q(2,1) = 0;
-        kp.Q(2,2) = wx2;
-        kp.Q(2,3) = 0;
-        kp.Q(2,4) = 0;
-        kp.Q(2,5) = 0;
-        kp.Q(3,0) = 0;
-        kp.Q(3,1) = 0;
-        kp.Q(3,2) = 0;
-        kp.Q(3,3) = wx3;
-        if constexpr (Mode == 1) kp.Q(3,3) += lam_0*tmp_j11 - lam_1*tmp_j11 + lam_2*tmp_j14 - lam_3*tmp_j14;
-        kp.Q(3,4) = 0;
-        if constexpr (Mode == 1) kp.Q(3,4) += tmp_j15;
-        kp.Q(3,5) = 0;
-        if constexpr (Mode == 1) kp.Q(3,5) += tmp_j18;
-        kp.Q(4,0) = 0;
-        kp.Q(4,1) = 0;
-        kp.Q(4,2) = 0;
-        kp.Q(4,3) = 0;
-        if constexpr (Mode == 1) kp.Q(4,3) += tmp_j15;
-        kp.Q(4,4) = wx4;
-        kp.Q(4,5) = 0;
-        if constexpr (Mode == 1) kp.Q(4,5) += tmp_j21;
-        kp.Q(5,0) = 0;
-        kp.Q(5,1) = 0;
-        kp.Q(5,2) = 0;
-        kp.Q(5,3) = 0;
-        if constexpr (Mode == 1) kp.Q(5,3) += tmp_j18;
-        kp.Q(5,4) = 0;
-        if constexpr (Mode == 1) kp.Q(5,4) += tmp_j21;
-        kp.Q(5,5) = wx5;
-        if constexpr (Mode == 1) kp.Q(5,5) += -5.8139534883720936*lam_2*tmp_j13*tmp_j22 + 5.8139534883720936*lam_3*tmp_j13*tmp_j22;
-
-        // R (Mode 0=GN, 1=Exact)
-        kp.R(0,0) = wu0;
-        kp.R(0,1) = 0;
-        kp.R(1,0) = 0;
-        kp.R(1,1) = wu1;
-
-        // H (Mode 0=GN, 1=Exact)
-        kp.H(0,0) = 0;
-        kp.H(0,1) = 0;
-        kp.H(0,2) = 0;
-        kp.H(0,3) = 0;
-        kp.H(0,4) = 0;
-        kp.H(0,5) = 0;
-        kp.H(1,0) = 0;
-        kp.H(1,1) = 0;
-        kp.H(1,2) = 0;
-        kp.H(1,3) = 0;
-        kp.H(1,4) = 0;
-        kp.H(1,5) = 0;
-
-        kp.cost = tmp_j0*pow(s - xref0, 2) + tmp_j1*pow(n - xref1, 2) + tmp_j2*pow(alpha - xref2, 2) + tmp_j3*pow(v - xref3, 2) + tmp_j4*pow(D - xref4, 2) + tmp_j5*pow(delta - xref5, 2) + tmp_j6*pow(derD - uref0, 2) + tmp_j7*pow(derDelta - uref1, 2);
-    }
-
-template<typename T>
-    static void compute_cost_gn(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 0>(kp);
+    static void eval_dynamics_linearization(
+        const StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        eval_dynamics_impl<T, false>(iter, nullptr, prob, type, dt, lin);
     }
 
     template<typename T>
-    static void compute_cost_exact(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 1>(kp);
+    static void eval_dynamics_combined(
+        StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        eval_dynamics_impl<T, true>(iter, &iter, prob, type, dt, lin);
     }
 
-    template<typename T>
-    static void compute_cost(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 1>(kp);
+    // --- 3. Cost & Constraint Linearization (q, r, Q, R, H, C, D) ---
+    template<typename T, int Mode = 1>
+    static void eval_stage_linearization(
+        const StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        const T s = iter.x(0);
+        const T n = iter.x(1);
+        const T alpha = iter.x(2);
+        const T v = iter.x(3);
+        const T D = iter.x(4);
+        const T delta = iter.x(5);
+        const T derD = iter.u(0);
+        const T derDelta = iter.u(1);
+
+        const T tmp_c0 = pow(v, 2);
+        const T tmp_c2 = tanh(5.0*v);
+        const T tmp_c4 = 0.28000000000000003 - 0.050000000000000003*v;
+        const T tmp_c6 = 15.5*tmp_c0;
+        const T tmp_c7 = D*tmp_c4 - 0.0060000000000000001*tmp_c0 - 0.010999999999999999*tmp_c2;
+        const T tmp_c8 = 0.5*delta;
+        const T tmp_c9 = 23.255813953488374*sin(tmp_c8);
+        const T tmp_c11 = pow(tmp_c2, 2);
+        const T tmp_c12 = 1.1627906976744187*D - 1.2790697674418605*tmp_c11 + 0.27906976744186052*v + 1.2790697674418605;
+        const T tmp_c13 = 1.1627906976744187*v - 6.5116279069767451;
+        const T tmp_c14 = 31.0*delta*v + tmp_c9*(-0.050000000000000003*D + 0.054999999999999993*tmp_c11 - 0.012*v - 0.054999999999999993);
+        const T tmp_c15 = tmp_c4*tmp_c9;
+        const T tmp_c16 = tmp_c6 + 11.627906976744187*tmp_c7*cos(tmp_c8);
+
+        lin.C.setZero();
+        lin.C(0,3) = -tmp_c12;
+        lin.C(0,4) = -tmp_c13;
+        lin.C(1,3) = tmp_c12;
+        lin.C(1,4) = tmp_c13;
+        lin.C(2,3) = tmp_c14;
+        lin.C(2,4) = tmp_c15;
+        lin.C(2,5) = tmp_c16;
+        lin.C(3,3) = -tmp_c14;
+        lin.C(3,4) = -tmp_c15;
+        lin.C(3,5) = -tmp_c16;
+        lin.C(4,1) = 1;
+        lin.C(5,1) = -1;
+        lin.C(6,4) = 1;
+        lin.C(7,4) = -1;
+        lin.C(8,5) = 1;
+        lin.C(9,5) = -1;
+
+        lin.D.setZero();
+        lin.D(10,0) = 1;
+        lin.D(11,0) = -1;
+        lin.D(12,1) = 1;
+        lin.D(13,1) = -1;
+
+        const T xref0 = prob.p(0);
+        const T xref1 = prob.p(1);
+        const T xref2 = prob.p(2);
+        const T xref3 = prob.p(3);
+        const T xref4 = prob.p(4);
+        const T xref5 = prob.p(5);
+        const T uref0 = prob.p(6);
+        const T uref1 = prob.p(7);
+        const T wx0 = prob.p(8);
+        const T wx1 = prob.p(9);
+        const T wx2 = prob.p(10);
+        const T wx3 = prob.p(11);
+        const T wx4 = prob.p(12);
+        const T wx5 = prob.p(13);
+        const T wu0 = prob.p(14);
+        const T wu1 = prob.p(15);
+
+        lin.q(0) = wx0*(s - xref0);
+        lin.q(1) = wx1*(n - xref1);
+        lin.q(2) = wx2*(alpha - xref2);
+        lin.q(3) = wx3*(v - xref3);
+        lin.q(4) = wx4*(D - xref4);
+        lin.q(5) = wx5*(delta - xref5);
+
+        lin.r(0) = wu0*(derD - uref0);
+        lin.r(1) = wu1*(derDelta - uref1);
+
+        lin.Q.setZero();
+        lin.Q(0,0) = wx0;
+        lin.Q(1,1) = wx1;
+        lin.Q(2,2) = wx2;
+        lin.Q(3,3) = wx3;
+        lin.Q(4,4) = wx4;
+        lin.Q(5,5) = wx5;
+
+        if constexpr (Mode == 1) {
+            const T lam_0 = iter.lam(0);
+            const T lam_1 = iter.lam(1);
+            const T lam_2 = iter.lam(2);
+            const T lam_3 = iter.lam(3);
+            const T tmp_j8 = tmp_c2;
+            const T tmp_j9 = tmp_c11;
+            const T tmp_j10 = tmp_j8*(10.0 - 10.0*tmp_j9);
+            const T tmp_j11 = 1.2790697674418605*tmp_j10 - 0.27906976744186052;
+            const T tmp_j13 = sin(tmp_c8);
+            const T tmp_j14 = 31.0*delta + 23.255813953488374*tmp_j13*(0.054999999999999993*tmp_j10 - 0.012);
+            const T tmp_j15 = -1.1627906976744187*lam_0 + 1.1627906976744187*lam_1 - 1.1627906976744187*lam_2*tmp_j13 + 1.1627906976744187*lam_3*tmp_j13;
+            const T tmp_j16 = 11.627906976744187*cos(tmp_c8);
+            const T tmp_j17 = tmp_j16*(-0.050000000000000003*D + 0.054999999999999993*tmp_j9 - 0.012*v - 0.054999999999999993) + 31.0*v;
+            const T tmp_j18 = lam_2*tmp_j17 - lam_3*tmp_j17;
+            const T tmp_j19 = tmp_c4;
+            const T tmp_j20 = tmp_j16*tmp_j19;
+            const T tmp_j21 = lam_2*tmp_j20 - lam_3*tmp_j20;
+            const T tmp_j22 = tmp_c7;
+
+            lin.Q(3,3) += lam_0*tmp_j11 - lam_1*tmp_j11 + lam_2*tmp_j14 - lam_3*tmp_j14;
+            lin.Q(3,4) += tmp_j15;
+            lin.Q(3,5) += tmp_j18;
+            lin.Q(4,3) += tmp_j15;
+            lin.Q(4,5) += tmp_j21;
+            lin.Q(5,3) += tmp_j18;
+            lin.Q(5,4) += tmp_j21;
+            lin.Q(5,5) += -5.8139534883720936*lam_2*tmp_j13*tmp_j22 + 5.8139534883720936*lam_3*tmp_j13*tmp_j22;
+        }
+
+        lin.R.setZero();
+        lin.R(0,0) = wu0;
+        lin.R(1,1) = wu1;
+        lin.H.setZero();
     }
 
-
-    // --- 4. Compute All (Convenience) ---
-    template<typename T>
-    static void compute(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        compute_dynamics(kp, type, dt);
-        compute_constraints(kp);
-        compute_cost(kp); // Default GN
-    }
-
-    template<typename T>
-    static void compute_exact(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        compute_dynamics(kp, type, dt);
-        compute_constraints(kp);
-        compute_cost_exact(kp); // Exact Hessian
+    template<typename T, int Mode = 1>
+    static void eval_terminal_linearization(
+        const StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        eval_stage_linearization<T, Mode>(iter, prob, lin);
+        lin.D.setZero();
+        lin.r.setZero();
+        lin.R.setZero();
+        lin.H.setZero();
     }
 
     // --- 5. Sparse Kernels (Generated) ---

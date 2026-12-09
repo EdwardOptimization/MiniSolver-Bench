@@ -55,40 +55,20 @@ def _ensure_race_soft_constraint_contract(text: str) -> str:
         "    static constexpr bool any_l1_constraints = true;\n"
         "    static constexpr bool any_l2_constraints = false;\n\n"
         "    template <typename T>\n"
-        "    static void update_l1_soft_constraint_weights(KnotPoint<T,NX,NU,NC,NP>& kp) {\n"
-        "        kp.l1_weight.setZero();\n"
-        "        kp.l1_weight(0) = T(100.0);\n"
-        "        kp.l1_weight(1) = T(100.0);\n"
-        "        kp.l1_weight(2) = T(100.0);\n"
-        "        kp.l1_weight(3) = T(100.0);\n"
-        "        kp.l1_weight(4) = T(100.0);\n"
-        "        kp.l1_weight(5) = T(100.0);\n"
-        "        kp.l1_weight(6) = T(100.0);\n"
-        "        kp.l1_weight(7) = T(100.0);\n"
-        "        kp.l1_weight(8) = T(100.0);\n"
-        "        kp.l1_weight(9) = T(100.0);\n"
-        "    }\n\n"
-        "    template <typename T>\n"
-        "    static void update_soft_constraint_weights(KnotPoint<T,NX,NU,NC,NP>& kp) {\n"
-        "        update_l1_soft_constraint_weights<T>(kp);\n"
+        "    static void update_soft_constraint_weights(StageProblemData<T,NC,NP>& prob) {\n"
+        "        prob.l1_weight.setZero();\n"
+        "        prob.l1_weight(0) = T(100.0);\n"
+        "        prob.l1_weight(1) = T(100.0);\n"
+        "        prob.l1_weight(2) = T(100.0);\n"
+        "        prob.l1_weight(3) = T(100.0);\n"
+        "        prob.l1_weight(4) = T(100.0);\n"
+        "        prob.l1_weight(5) = T(100.0);\n"
+        "        prob.l1_weight(6) = T(100.0);\n"
+        "        prob.l1_weight(7) = T(100.0);\n"
+        "        prob.l1_weight(8) = T(100.0);\n"
+        "        prob.l1_weight(9) = T(100.0);\n"
         "    }\n\n"
     )
-    old_soft_contract = soft_contract.replace(
-        "    static void update_l1_soft_constraint_weights(KnotPoint<T,NX,NU,NC,NP>& kp) {\n"
-        "        kp.l1_weight.setZero();\n",
-        "    static void update_soft_constraint_weights(KnotPoint<T,NX,NU,NC,NP>& kp) {\n"
-        "        kp.l1_weight.setZero();\n"
-        "        kp.l2_weight.setZero();\n",
-    ).replace(
-        "    }\n\n"
-        "    template <typename T>\n"
-        "    static void update_soft_constraint_weights(KnotPoint<T,NX,NU,NC,NP>& kp) {\n"
-        "        update_l1_soft_constraint_weights<T>(kp);\n"
-        "    }\n\n",
-        "    }\n\n",
-    )
-    if old_soft_contract in text:
-        return text.replace(old_soft_contract, soft_contract, 1)
     if "constraint_has_l1" in text and "update_soft_constraint_weights" in text:
         return text
 
@@ -225,9 +205,9 @@ def ensure_race_callback_header(header_path: Path) -> None:
         "",
     )
     text = text.replace(
-        "                kp.f_resid = rk4_step<T>(kp.x, kp.u, kp.p, dt, &kp.A, &kp.B);\n"
+        "                (void)rk4_step<T>(iter.x, iter.u, prob.p, dt, &lin.A, &lin.B);\n"
         "                break;\n",
-        "                MSVec<T, NX> x_sub = kp.x;\n"
+        "                MSVec<T, NX> x_sub = iter.x;\n"
         "                MSMat<T, NX, NX> A_total;\n"
         "                MSMat<T, NX, NU> B_total;\n"
         "                MatOps::setIdentity(A_total);\n"
@@ -236,13 +216,12 @@ def ensure_race_callback_header(header_path: Path) -> None:
         "                for (int substep = 0; substep < 3; ++substep) {\n"
         "                    MSMat<T, NX, NX> A_step;\n"
         "                    MSMat<T, NX, NU> B_step;\n"
-        "                    x_sub = rk4_step<T>(x_sub, kp.u, kp.p, sub_dt, &A_step, &B_step);\n"
+        "                    x_sub = rk4_step<T>(x_sub, iter.u, prob.p, sub_dt, &A_step, &B_step);\n"
         "                    B_total = A_step * B_total + B_step;\n"
         "                    A_total = A_step * A_total;\n"
         "                }\n"
-        "                kp.f_resid = x_sub;\n"
-        "                kp.A = A_total;\n"
-        "                kp.B = B_total;\n"
+        "                lin.A = A_total;\n"
+        "                lin.B = B_total;\n"
         "                break;\n",
     )
 
@@ -435,8 +414,8 @@ def ensure_quad_callback_header(header_path: Path) -> None:
                 f"callback_quad_track_derivative(p_in, value, {break_base}, {coeff_base}, {order})",
             )
             text = text.replace(
-                f"callback_quad_track_derivative(kp.p, value, {old_base}, {order})",
-                f"callback_quad_track_derivative(kp.p, value, {break_base}, {coeff_base}, {order})",
+                f"callback_quad_track_derivative(prob.p, value, {old_base}, {order})",
+                f"callback_quad_track_derivative(prob.p, value, {break_base}, {coeff_base}, {order})",
             )
 
     continuous_old = "        T alpha4 = u_in(3);\n        (void)p_in;\n"
@@ -482,19 +461,19 @@ def ensure_quad_callback_header(header_path: Path) -> None:
             "quad integrate callback lambdas",
         )
 
-    constraint_old = "        T s = kp.x(0);\n        T n = kp.x(1);\n\n"
-    if "callback_quad_track_derivative(kp.p" not in text:
+    constraint_old = "        T s = iter.x(0);\n        T n = iter.x(1);\n\n"
+    if "callback_quad_track_derivative(prob.p" not in text:
         text = _replace_once(
             text,
             constraint_old,
-            "        T s = kp.x(0);\n"
-            "        T n = kp.x(1);\n"
-            "        const auto ppoly_quad_track_x_d2 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 2); };\n"
-            "        const auto ppoly_quad_track_x_d3 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 3); };\n"
-            "        const auto ppoly_quad_track_y_d2 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 2); };\n"
-            "        const auto ppoly_quad_track_y_d3 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 3); };\n"
-            "        const auto ppoly_quad_track_z_d2 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 2); };\n"
-            "        const auto ppoly_quad_track_z_d3 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 3); };\n\n",
+            "        T s = iter.x(0);\n"
+            "        T n = iter.x(1);\n"
+            "        const auto ppoly_quad_track_x_d2 = [&](const T& value) { return callback_quad_track_derivative(prob.p, value, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 2); };\n"
+            "        const auto ppoly_quad_track_x_d3 = [&](const T& value) { return callback_quad_track_derivative(prob.p, value, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 3); };\n"
+            "        const auto ppoly_quad_track_y_d2 = [&](const T& value) { return callback_quad_track_derivative(prob.p, value, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 2); };\n"
+            "        const auto ppoly_quad_track_y_d3 = [&](const T& value) { return callback_quad_track_derivative(prob.p, value, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 3); };\n"
+            "        const auto ppoly_quad_track_z_d2 = [&](const T& value) { return callback_quad_track_derivative(prob.p, value, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 2); };\n"
+            "        const auto ppoly_quad_track_z_d3 = [&](const T& value) { return callback_quad_track_derivative(prob.p, value, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 3); };\n\n",
             "quad constraint callback lambdas",
         )
 

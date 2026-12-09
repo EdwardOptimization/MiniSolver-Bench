@@ -27,6 +27,10 @@ struct QuadrotorNavModel {
 
     static constexpr std::array<double, NC> constraint_weights = {0.0};
     static constexpr std::array<int, NC> constraint_types = {0};
+    static constexpr std::array<bool, NC> constraint_has_l1 = {false};
+    static constexpr std::array<bool, NC> constraint_has_l2 = {false};
+    static constexpr bool any_l1_constraints = false;
+    static constexpr bool any_l2_constraints = false;
 
 
     // --- Piecewise Polynomial Helpers (Generated) ---
@@ -4366,86 +4370,165 @@ ppoly_quad_track_z_d5(s);
         const auto ppoly_quad_track_z_d3 = [&](const T& value) { return callback_quad_track_derivative(p_in, value, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 3); };
         const auto ppoly_quad_track_z_d4 = [&](const T& value) { return callback_quad_track_derivative(p_in, value, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 4); };
 
+        // CSE Intermediate Variables
+        T tmp_f0 = /* Not supported in C: */
+/* ppoly_quad_track_x_d1 */
+ppoly_quad_track_x_d1(s);
+        T tmp_f1 = tmp_f0*vx;
+        T tmp_f2 = /* Not supported in C: */
+/* ppoly_quad_track_y_d1 */
+ppoly_quad_track_y_d1(s);
+        T tmp_f3 = tmp_f2*vy;
+        T tmp_f4 = /* Not supported in C: */
+/* ppoly_quad_track_z_d1 */
+ppoly_quad_track_z_d1(s);
+        T tmp_f5 = tmp_f4*vz;
+        T tmp_f6 = tmp_f1 + tmp_f3 + tmp_f5;
+        T tmp_f7 = /* Not supported in C: */
+/* ppoly_quad_track_x_d2 */
+ppoly_quad_track_x_d2(s);
+        T tmp_f8 = /* Not supported in C: */
+/* ppoly_quad_track_y_d2 */
+ppoly_quad_track_y_d2(s);
+        T tmp_f9 = /* Not supported in C: */
+/* ppoly_quad_track_z_d2 */
+ppoly_quad_track_z_d2(s);
+        T tmp_f10 = sqrt(tmp_f7*tmp_f7 + tmp_f8*tmp_f8 + tmp_f9*tmp_f9 + 1e-12);
+        T tmp_f11 = n*tmp_f10;
+        T tmp_f12 = 1.0 - tmp_f11;
+        T tmp_f13 = 1.0/tmp_f12;
+        T tmp_f14 = tmp_f13*tmp_f6;
+        T tmp_f15 = 1.0/tmp_f10;
+        T tmp_f16 = tmp_f7*vx;
+        T tmp_f17 = tmp_f8*vy;
+        T tmp_f18 = tmp_f9*vz;
+        T tmp_f19 = tmp_f15*tmp_f18;
+        T tmp_f20 = pow(tmp_f10, 2);
+        T tmp_f21 = 1.0/tmp_f20;
+        T tmp_f22 = /* Not supported in C: */
+/* ppoly_quad_track_y_d3 */
+ppoly_quad_track_y_d3(s);
+        T tmp_f23 = tmp_f0*tmp_f22;
+        T tmp_f24 = /* Not supported in C: */
+/* ppoly_quad_track_x_d3 */
+ppoly_quad_track_x_d3(s);
+        T tmp_f25 = tmp_f2*tmp_f24;
+        T tmp_f26 = tmp_f23 - tmp_f25;
+        T tmp_f27 = tmp_f21*tmp_f26;
+        T tmp_f28 = /* Not supported in C: */
+/* ppoly_quad_track_z_d3 */
+ppoly_quad_track_z_d3(s);
+        T tmp_f29 = tmp_f0*tmp_f28;
+        T tmp_f30 = tmp_f24*tmp_f4 - tmp_f29;
+        T tmp_f31 = tmp_f21*tmp_f30;
+        T tmp_f32 = tmp_f2*tmp_f28;
+        T tmp_f33 = tmp_f22*tmp_f4;
+        T tmp_f34 = tmp_f32 - tmp_f33;
+        T tmp_f35 = tmp_f21*tmp_f34;
+        T tmp_f36 = tmp_f27*tmp_f9 + tmp_f31*tmp_f8 + tmp_f35*tmp_f7;
+        T tmp_f37 = tmp_f14*tmp_f36;
+        T tmp_f38 = b*tmp_f37 + tmp_f15*tmp_f16 + tmp_f15*tmp_f17 + tmp_f19;
+        T tmp_f39 = tmp_f15*tmp_f9;
+        T tmp_f40 = tmp_f15*tmp_f8;
+        T tmp_f41 = tmp_f4*tmp_f40;
+        T tmp_f42 = tmp_f2*tmp_f39 - tmp_f41;
+        T tmp_f43 = tmp_f0*tmp_f39 - tmp_f15*tmp_f4*tmp_f7;
+        T tmp_f44 = -tmp_f43;
+        T tmp_f45 = tmp_f15*tmp_f7;
+        T tmp_f46 = tmp_f2*tmp_f45;
+        T tmp_f47 = tmp_f0*tmp_f40 - tmp_f46;
+        T tmp_f48 = tmp_f47*vz;
+        T tmp_f49 = -n*tmp_f37 + tmp_f42*vx + tmp_f44*vy + tmp_f48;
+        T tmp_f50 = (1.0/2.0)*wr;
+        T tmp_f51 = (1.0/2.0)*wp;
+        T tmp_f52 = (1.0/2.0)*wy;
+        T tmp_f53 = 2*q1;
+        T tmp_f54 = 2*q2*q4 + q3*tmp_f53;
+        T tmp_f55 = pow(ohm1, 2);
+        T tmp_f56 = pow(ohm2, 2);
+        T tmp_f57 = pow(ohm3, 2);
+        T tmp_f58 = pow(ohm4, 2);
+        T tmp_f59 = 0.00032499999999999999*tmp_f55 + 0.00032499999999999999*tmp_f56 + 0.00032499999999999999*tmp_f57 + 0.00032499999999999999*tmp_f58;
+        T tmp_f60 = 32.258064516129032*tmp_f54*tmp_f59 - 0.00051212258064516135*vx;
+        T tmp_f61 = -q2*tmp_f53 + 2*q3*q4;
+        T tmp_f62 = 32.258064516129032*tmp_f59*tmp_f61 - 0.00051212258064516135*vy;
+        T tmp_f63 = 2*pow(q1, 2) + 2*pow(q4, 2) - 1;
+        T tmp_f64 = 32.258064516129032*tmp_f59*tmp_f63 - 0.00025606129032258067*pow(vz, 2) - 9.8066499999999994;
+        T tmp_f65 = tmp_f0*tmp_f60 + tmp_f14*tmp_f16 + tmp_f14*tmp_f17 + tmp_f14*tmp_f18 + tmp_f2*tmp_f62 + tmp_f4*tmp_f64;
+        T tmp_f66 = tmp_f24*tmp_f7;
+        T tmp_f67 = tmp_f15*tmp_f66;
+        T tmp_f68 = tmp_f22*tmp_f8;
+        T tmp_f69 = tmp_f15*tmp_f68;
+        T tmp_f70 = tmp_f28*tmp_f9;
+        T tmp_f71 = tmp_f15*tmp_f70;
+        T tmp_f72 = tmp_f67 + tmp_f69 + tmp_f71;
+        T tmp_f73 = tmp_f14*tmp_f72;
+        T tmp_f74 = tmp_f10*tmp_f38;
+        T tmp_f75 = n*tmp_f73 + tmp_f74;
+        T tmp_f76 = pow(tmp_f12, -2);
+        T tmp_f77 = tmp_f6*tmp_f76;
+        T tmp_f78 = tmp_f13*tmp_f65 + tmp_f75*tmp_f77;
+        T tmp_f79 = tmp_f14*vx;
+        T tmp_f80 = pow(tmp_f10, -3);
+        T tmp_f81 = tmp_f66 + tmp_f68 + tmp_f70;
+        T tmp_f82 = tmp_f20*tmp_f24 - tmp_f7*tmp_f81;
+        T tmp_f83 = tmp_f80*tmp_f82;
+        T tmp_f84 = tmp_f14*vy;
+        T tmp_f85 = tmp_f20*tmp_f22 - tmp_f8*tmp_f81;
+        T tmp_f86 = tmp_f80*tmp_f85;
+        T tmp_f87 = tmp_f14*vz;
+        T tmp_f88 = tmp_f20*tmp_f28 - tmp_f81*tmp_f9;
+        T tmp_f89 = tmp_f80*tmp_f88;
+        T tmp_f90 = /* Not supported in C: */
+/* ppoly_quad_track_y_d4 */
+ppoly_quad_track_y_d4(s);
+        T tmp_f91 = /* Not supported in C: */
+/* ppoly_quad_track_x_d4 */
+ppoly_quad_track_x_d4(s);
+        T tmp_f92 = tmp_f0*tmp_f90 - tmp_f2*tmp_f91 + tmp_f22*tmp_f7 - tmp_f24*tmp_f8;
+        T tmp_f93 = tmp_f21*tmp_f9;
+        T tmp_f94 = /* Not supported in C: */
+/* ppoly_quad_track_z_d4 */
+ppoly_quad_track_z_d4(s);
+        T tmp_f95 = -tmp_f0*tmp_f94 + tmp_f24*tmp_f9 - tmp_f28*tmp_f7 + tmp_f4*tmp_f91;
+        T tmp_f96 = tmp_f21*tmp_f8;
+        T tmp_f97 = tmp_f2*tmp_f94 - tmp_f22*tmp_f9 + tmp_f28*tmp_f8 - tmp_f4*tmp_f90;
+        T tmp_f98 = tmp_f21*tmp_f7;
+        T tmp_f99 = 2*tmp_f67 + 2*tmp_f69 + 2*tmp_f71;
+        T tmp_f100 = -tmp_f99;
+        T tmp_f101 = tmp_f100*tmp_f80;
+        T tmp_f102 = tmp_f26*tmp_f9;
+        T tmp_f103 = tmp_f30*tmp_f8;
+        T tmp_f104 = tmp_f34*tmp_f7;
+        T tmp_f105 = tmp_f101*tmp_f102 + tmp_f101*tmp_f103 + tmp_f101*tmp_f104 + tmp_f22*tmp_f31 + tmp_f24*tmp_f35 + tmp_f27*tmp_f28 + tmp_f92*tmp_f93 + tmp_f95*tmp_f96 + tmp_f97*tmp_f98;
+        T tmp_f106 = pow(tmp_f6, 2);
+        T tmp_f107 = tmp_f106*tmp_f76;
+        T tmp_f108 = tmp_f105*tmp_f107;
+        T tmp_f109 = tmp_f36*tmp_f78;
+        T tmp_f110 = tmp_f15*tmp_f34;
+        T tmp_f111 = tmp_f15*tmp_f30;
+        T tmp_f112 = tmp_f15*tmp_f26;
+        T tmp_f113 = 1.0716845878136201*tmp_f57;
+        T tmp_f114 = 0.55770609318996422*wy;
+        T tmp_f115 = 1.0716845878136201*tmp_f56 - 1.0716845878136201*tmp_f58;
+
         MSVec<T, NX> xdot;
-        xdot(0) = /* Not supported in C: */
-/* ppoly_quad_track_x_d1 */
-/* ppoly_quad_track_x_d2 */
-/* ppoly_quad_track_y_d1 */
-/* ppoly_quad_track_y_d2 */
-/* ppoly_quad_track_z_d1 */
-/* ppoly_quad_track_z_d2 */
-(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0);
-        xdot(1) = /* Not supported in C: */
-/* ppoly_quad_track_x_d1 */
-/* ppoly_quad_track_x_d2 */
-/* ppoly_quad_track_x_d3 */
-/* ppoly_quad_track_y_d1 */
-/* ppoly_quad_track_y_d2 */
-/* ppoly_quad_track_y_d3 */
-/* ppoly_quad_track_z_d1 */
-/* ppoly_quad_track_z_d2 */
-/* ppoly_quad_track_z_d3 */
-b*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vx*ppoly_quad_track_x_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vy*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vz*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12);
-        xdot(2) = /* Not supported in C: */
-/* ppoly_quad_track_x_d1 */
-/* ppoly_quad_track_x_d2 */
-/* ppoly_quad_track_x_d3 */
-/* ppoly_quad_track_y_d1 */
-/* ppoly_quad_track_y_d2 */
-/* ppoly_quad_track_y_d3 */
-/* ppoly_quad_track_z_d1 */
-/* ppoly_quad_track_z_d2 */
-/* ppoly_quad_track_z_d3 */
--n*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vx*(ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - ppoly_quad_track_y_d2(s)*ppoly_quad_track_z_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + vy*(-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_x_d2(s)*ppoly_quad_track_z_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + vz*(ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - ppoly_quad_track_x_d2(s)*ppoly_quad_track_y_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12));
-        xdot(3) = -1.0/2.0*q2*wr - 1.0/2.0*q3*wp - 1.0/2.0*q4*wy;
-        xdot(4) = (1.0/2.0)*q1*wr + (1.0/2.0)*q3*wy - 1.0/2.0*q4*wp;
-        xdot(5) = (1.0/2.0)*q1*wp - 1.0/2.0*q2*wy + (1.0/2.0)*q4*wr;
-        xdot(6) = (1.0/2.0)*q1*wy + (1.0/2.0)*q2*wp - 1.0/2.0*q3*wr;
-        xdot(7) = /* Not supported in C: */
-/* ppoly_quad_track_x_d1 */
-/* ppoly_quad_track_x_d2 */
-/* ppoly_quad_track_x_d3 */
-/* ppoly_quad_track_y_d1 */
-/* ppoly_quad_track_y_d2 */
-/* ppoly_quad_track_y_d3 */
-/* ppoly_quad_track_z_d1 */
-/* ppoly_quad_track_z_d2 */
-/* ppoly_quad_track_z_d3 */
-(vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vy*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vz*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_z_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (-0.00051212258064516135*vx + 32.258064516129032*(2*q1*q3 + 2*q2*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*ppoly_quad_track_x_d1(s) + (-0.00051212258064516135*vy + 32.258064516129032*(-2*q1*q2 + 2*q3*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*ppoly_quad_track_y_d1(s) + (-0.00025606129032258067*pow(vz, 2) + 32.258064516129032*(2*pow(q1, 2) + 2*pow(q4, 2) - 1)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)) - 9.8066499999999994)*ppoly_quad_track_z_d1(s))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (n*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (b*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vx*ppoly_quad_track_x_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vy*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vz*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/pow(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0, 2);
-        xdot(8) = /* Not supported in C: */
-/* ppoly_quad_track_x_d1 */
-/* ppoly_quad_track_x_d2 */
-/* ppoly_quad_track_x_d3 */
-/* ppoly_quad_track_x_d4 */
-/* ppoly_quad_track_y_d1 */
-/* ppoly_quad_track_y_d2 */
-/* ppoly_quad_track_y_d3 */
-/* ppoly_quad_track_y_d4 */
-/* ppoly_quad_track_z_d1 */
-/* ppoly_quad_track_z_d2 */
-/* ppoly_quad_track_z_d3 */
-/* ppoly_quad_track_z_d4 */
-b*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vy*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vz*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_z_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (-0.00051212258064516135*vx + 32.258064516129032*(2*q1*q3 + 2*q2*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*ppoly_quad_track_x_d1(s) + (-0.00051212258064516135*vy + 32.258064516129032*(-2*q1*q2 + 2*q3*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*ppoly_quad_track_y_d1(s) + (-0.00025606129032258067*pow(vz, 2) + 32.258064516129032*(2*pow(q1, 2) + 2*pow(q4, 2) - 1)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)) - 9.8066499999999994)*ppoly_quad_track_z_d1(s))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (n*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (b*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vx*ppoly_quad_track_x_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vy*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vz*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/pow(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0, 2))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2)) + b*pow(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s), 2)*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*(-2*ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3) + (ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d3(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*(-2*ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d3(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*(-2*ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d3(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d4(s) + ppoly_quad_track_x_d2(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d2(s) - ppoly_quad_track_x_d4(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d4(s) - ppoly_quad_track_x_d2(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d2(s) + ppoly_quad_track_x_d4(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d4(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d2(s) - ppoly_quad_track_y_d4(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/pow(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0, 2) + vx*(-(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s))*ppoly_quad_track_x_d2(s) + pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2)*ppoly_quad_track_x_d3(s))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/((-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0)*pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3)) + vy*(-(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s))*ppoly_quad_track_y_d2(s) + pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2)*ppoly_quad_track_y_d3(s))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/((-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0)*pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3)) + vz*(-(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s))*ppoly_quad_track_z_d2(s) + pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2)*ppoly_quad_track_z_d3(s))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/((-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0)*pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3)) + (-0.00051212258064516135*vx + 32.258064516129032*(2*q1*q3 + 2*q2*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*ppoly_quad_track_x_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + (-0.00051212258064516135*vy + 32.258064516129032*(-2*q1*q2 + 2*q3*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + (-0.00025606129032258067*pow(vz, 2) + 32.258064516129032*(2*pow(q1, 2) + 2*pow(q4, 2) - 1)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)) - 9.8066499999999994)*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + (vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))*(-n*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vx*(ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - ppoly_quad_track_y_d2(s)*ppoly_quad_track_z_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + vy*(-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_x_d2(s)*ppoly_quad_track_z_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + vz*(ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - ppoly_quad_track_x_d2(s)*ppoly_quad_track_y_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0);
-        xdot(9) = /* Not supported in C: */
-/* ppoly_quad_track_x_d1 */
-/* ppoly_quad_track_x_d2 */
-/* ppoly_quad_track_x_d3 */
-/* ppoly_quad_track_x_d4 */
-/* ppoly_quad_track_y_d1 */
-/* ppoly_quad_track_y_d2 */
-/* ppoly_quad_track_y_d3 */
-/* ppoly_quad_track_y_d4 */
-/* ppoly_quad_track_z_d1 */
-/* ppoly_quad_track_z_d2 */
-/* ppoly_quad_track_z_d3 */
-/* ppoly_quad_track_z_d4 */
--n*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vy*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vz*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*ppoly_quad_track_z_d2(s)/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (-0.00051212258064516135*vx + 32.258064516129032*(2*q1*q3 + 2*q2*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*ppoly_quad_track_x_d1(s) + (-0.00051212258064516135*vy + 32.258064516129032*(-2*q1*q2 + 2*q3*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*ppoly_quad_track_y_d1(s) + (-0.00025606129032258067*pow(vz, 2) + 32.258064516129032*(2*pow(q1, 2) + 2*pow(q4, 2) - 1)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)) - 9.8066499999999994)*ppoly_quad_track_z_d1(s))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (n*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + (b*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vx*ppoly_quad_track_x_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vy*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vz*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/pow(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0, 2))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2)) - n*pow(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s), 2)*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*(-2*ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3) + (ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d3(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*(-2*ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d3(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*(-2*ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - 2*ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d3(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 3) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d3(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d4(s) + ppoly_quad_track_x_d2(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d2(s) - ppoly_quad_track_x_d4(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d4(s) - ppoly_quad_track_x_d2(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d2(s) + ppoly_quad_track_x_d4(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d4(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d2(s) - ppoly_quad_track_y_d4(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/pow(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0, 2) + vx*(ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/((-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0)*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + vy*(-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/((-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0)*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + vz*(ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))/((-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0)*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + (-0.00051212258064516135*vx + 32.258064516129032*(2*q1*q3 + 2*q2*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*(ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - ppoly_quad_track_y_d2(s)*ppoly_quad_track_z_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + (-0.00051212258064516135*vy + 32.258064516129032*(-2*q1*q2 + 2*q3*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)))*(-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + ppoly_quad_track_x_d2(s)*ppoly_quad_track_z_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12)) + (ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) - ppoly_quad_track_x_d2(s)*ppoly_quad_track_y_d1(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))*(-0.00025606129032258067*pow(vz, 2) + 32.258064516129032*(2*pow(q1, 2) + 2*pow(q4, 2) - 1)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)) - 9.8066499999999994) - (vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))*(b*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_quad_track_z_d1(s))*((ppoly_quad_track_x_d1(s)*ppoly_quad_track_y_d3(s) - ppoly_quad_track_x_d3(s)*ppoly_quad_track_y_d1(s))*ppoly_quad_track_z_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (-ppoly_quad_track_x_d1(s)*ppoly_quad_track_z_d3(s) + ppoly_quad_track_x_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_y_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2) + (ppoly_quad_track_y_d1(s)*ppoly_quad_track_z_d3(s) - ppoly_quad_track_y_d3(s)*ppoly_quad_track_z_d1(s))*ppoly_quad_track_x_d2(s)/pow(sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12), 2))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0) + vx*ppoly_quad_track_x_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vy*ppoly_quad_track_y_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + vz*ppoly_quad_track_z_d2(s)/sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12))/(-n*sqrt(ppoly_quad_track_x_d2(s)*ppoly_quad_track_x_d2(s) + ppoly_quad_track_y_d2(s)*ppoly_quad_track_y_d2(s) + ppoly_quad_track_z_d2(s)*ppoly_quad_track_z_d2(s) + 1e-12) + 1.0);
-        xdot(10) = 1.0716845878136201*pow(ohm1, 2) + 1.0716845878136201*pow(ohm2, 2) - 1.0716845878136201*pow(ohm3, 2) - 1.0716845878136201*pow(ohm4, 2) + 0.55770609318996422*wp*wy;
-        xdot(11) = 1.0716845878136201*pow(ohm1, 2) - 1.0716845878136201*pow(ohm2, 2) - 1.0716845878136201*pow(ohm3, 2) + 1.0716845878136201*pow(ohm4, 2) - 0.55770609318996422*wr*wy;
-        xdot(12) = 0.36529682466635988*pow(ohm1, 2) - 0.36529682466635988*pow(ohm2, 2) + 0.36529682466635988*pow(ohm3, 2) - 0.36529682466635988*pow(ohm4, 2);
-        xdot(13) = -0.00051212258064516135*vx + 32.258064516129032*(2*q1*q3 + 2*q2*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2));
-        xdot(14) = -0.00051212258064516135*vy + 32.258064516129032*(-2*q1*q2 + 2*q3*q4)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2));
-        xdot(15) = -0.00025606129032258067*pow(vz, 2) + 32.258064516129032*(2*pow(q1, 2) + 2*pow(q4, 2) - 1)*(0.00032499999999999999*pow(ohm1, 2) + 0.00032499999999999999*pow(ohm2, 2) + 0.00032499999999999999*pow(ohm3, 2) + 0.00032499999999999999*pow(ohm4, 2)) - 9.8066499999999994;
+        xdot(0) = tmp_f14;
+        xdot(1) = tmp_f38;
+        xdot(2) = tmp_f49;
+        xdot(3) = -q2*tmp_f50 - q3*tmp_f51 - q4*tmp_f52;
+        xdot(4) = q1*tmp_f50 + q3*tmp_f52 - q4*tmp_f51;
+        xdot(5) = q1*tmp_f51 - q2*tmp_f52 + q4*tmp_f50;
+        xdot(6) = q1*tmp_f52 + q2*tmp_f51 - q3*tmp_f50;
+        xdot(7) = tmp_f78;
+        xdot(8) = b*tmp_f108 + b*tmp_f109 + tmp_f37*tmp_f49 + tmp_f39*tmp_f64 + tmp_f40*tmp_f62 + tmp_f45*tmp_f60 + tmp_f79*tmp_f83 + tmp_f84*tmp_f86 + tmp_f87*tmp_f89;
+        xdot(9) = -n*tmp_f108 - n*tmp_f109 + tmp_f110*tmp_f79 + tmp_f111*tmp_f84 + tmp_f112*tmp_f87 - tmp_f37*tmp_f38 + tmp_f42*tmp_f60 + tmp_f44*tmp_f62 + tmp_f47*tmp_f64;
+        xdot(10) = -tmp_f113 + tmp_f114*wp + tmp_f115 + 1.0716845878136201*tmp_f55;
+        xdot(11) = -tmp_f113 - tmp_f114*wr - tmp_f115 + 1.0716845878136201*tmp_f55;
+        xdot(12) = 0.36529682466635988*tmp_f55 - 0.36529682466635988*tmp_f56 + 0.36529682466635988*tmp_f57 - 0.36529682466635988*tmp_f58;
+        xdot(13) = tmp_f60;
+        xdot(14) = tmp_f62;
+        xdot(15) = tmp_f64;
         xdot(16) = alpha1;
         xdot(17) = alpha2;
         xdot(18) = alpha3;
@@ -4506,34 +4589,55 @@ b*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_qua
         }
     }
 
-    // --- 1. Compute Dynamics (f_resid, A, B) ---
+    // --- 1. Value-Only Evaluation (Stage & Terminal) ---
     template<typename T>
-    static void compute_dynamics(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        T s = kp.x(0);
-        T n = kp.x(1);
-        T b = kp.x(2);
-        T q1 = kp.x(3);
-        T q2 = kp.x(4);
-        T q3 = kp.x(5);
-        T q4 = kp.x(6);
-        T sDot = kp.x(7);
-        T nDot = kp.x(8);
-        T bDot = kp.x(9);
-        T wr = kp.x(10);
-        T wp = kp.x(11);
-        T wy = kp.x(12);
-        T vx = kp.x(13);
-        T vy = kp.x(14);
-        T vz = kp.x(15);
-        T ohm1 = kp.x(16);
-        T ohm2 = kp.x(17);
-        T ohm3 = kp.x(18);
-        T ohm4 = kp.x(19);
-        T alpha1 = kp.u(0);
-        T alpha2 = kp.u(1);
-        T alpha3 = kp.u(2);
-        T alpha4 = kp.u(3);
+    static void eval_stage_values(
+        StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob)
+    {
+        const T s = iter.x(0);
+        const T n = iter.x(1);
+        const T tmp_c0 = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 2);
+        const T tmp_c1 = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 2);
+        const T tmp_c2 = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 2);
+        const T tmp_c3 = sqrt(tmp_c0*tmp_c0 + tmp_c1*tmp_c1 + tmp_c2*tmp_c2 + 1e-12);
 
+        iter.g_unscaled(0) = n*tmp_c3 - 1.0;
+        iter.g_true(0) = iter.g_unscaled(0);
+        iter.g_val(0) = iter.g_unscaled(0);
+
+        T cost_sum = T(0.0);
+        for (int i = 0; i < NX; ++i) {
+            const T diff = iter.x(i) - prob.p(i);
+            cost_sum += T(0.5) * prob.p(24 + i) * diff * diff;
+        }
+        for (int j = 0; j < NU; ++j) {
+            const T diff = iter.u(j) - prob.p(20 + j);
+            cost_sum += T(0.5) * prob.p(44 + j) * diff * diff;
+        }
+        iter.cost_unscaled = cost_sum;
+        iter.cost = cost_sum;
+    }
+
+    template<typename T>
+    static void eval_terminal_values(
+        StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob)
+    {
+        eval_stage_values<T>(iter, prob);
+    }
+
+    // --- 2. Discrete Dynamics Linearization & Combined Evaluation ---
+    template<typename T, bool WriteResidual>
+    static void eval_dynamics_impl(
+        const StageIterate<T,NX,NU,NC>& iter,
+        StageIterate<T,NX,NU,NC>* out_iter,
+        const StageProblemData<T,NC,NP>& prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        (void)out_iter;
         switch(type) {
             case IntegratorType::EULER_EXPLICIT:
             case IntegratorType::EULER_IMPLICIT:
@@ -4541,12 +4645,14 @@ b*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_qua
                 MSVec<T, NX> f1;
                 MSMat<T, NX, NX> fx1;
                 MSMat<T, NX, NU> fu1;
-                continuous_eval(kp.x, kp.u, kp.p, f1, fx1, fu1);
+                continuous_eval(iter.x, iter.u, prob.p, f1, fx1, fu1);
                 MSMat<T, NX, NX> I;
                 MatOps::setIdentity(I);
-                kp.f_resid = kp.x + f1 * dt;
-                kp.A = I + fx1 * dt;
-                kp.B = fu1 * dt;
+                if constexpr (WriteResidual) {
+                    out_iter->f_resid = iter.x + f1 * dt;
+                }
+                lin.A = I + fx1 * dt;
+                lin.B = fu1 * dt;
                 break;
             }
             case IntegratorType::RUNGE_KUTTA_2:
@@ -4560,754 +4666,104 @@ b*((vx*(vx*ppoly_quad_track_x_d1(s) + vy*ppoly_quad_track_y_d1(s) + vz*ppoly_qua
                 MSMat<T, NX, NU> fu2;
                 MSMat<T, NX, NX> I;
                 MatOps::setIdentity(I);
-                continuous_eval(kp.x, kp.u, kp.p, k1, fx1, fu1);
-                const MSVec<T, NX> x2 = kp.x + k1 * (0.5 * dt);
+                continuous_eval(iter.x, iter.u, prob.p, k1, fx1, fu1);
+                const MSVec<T, NX> x2 = iter.x + k1 * (0.5 * dt);
                 const MSMat<T, NX, NX> dx2_dx = I + fx1 * (0.5 * dt);
                 const MSMat<T, NX, NU> dx2_du = fu1 * (0.5 * dt);
-                continuous_eval(x2, kp.u, kp.p, k2, fx2, fu2);
+                continuous_eval(x2, iter.u, prob.p, k2, fx2, fu2);
                 const MSMat<T, NX, NX> dk2_dx = fx2 * dx2_dx;
                 const MSMat<T, NX, NU> dk2_du = fx2 * dx2_du + fu2;
-                kp.f_resid = kp.x + k2 * dt;
-                kp.A = I + dk2_dx * dt;
-                kp.B = dk2_du * dt;
+                if constexpr (WriteResidual) {
+                    out_iter->f_resid = iter.x + k2 * dt;
+                }
+                lin.A = I + dk2_dx * dt;
+                lin.B = dk2_du * dt;
                 break;
             }
             case IntegratorType::RUNGE_KUTTA_4:
             case IntegratorType::GAUSS_LEGENDRE_4:
             default:
             {
-                kp.f_resid = rk4_step<T>(kp.x, kp.u, kp.p, dt, &kp.A, &kp.B);
+                const MSVec<T, NX> x_next = rk4_step<T>(iter.x, iter.u, prob.p, dt, &lin.A, &lin.B);
+                if constexpr (WriteResidual) {
+                    out_iter->f_resid = x_next;
+                }
                 break;
             }
         }
     }
 
-    // --- 2. Compute Constraints (g_val, C, D) ---
     template<typename T>
-    static void compute_constraints(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        T s = kp.x(0);
-        T n = kp.x(1);
-        const auto ppoly_quad_track_x_d2 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 2); };
-        const auto ppoly_quad_track_x_d3 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 3); };
-        const auto ppoly_quad_track_y_d2 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 2); };
-        const auto ppoly_quad_track_y_d3 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 3); };
-        const auto ppoly_quad_track_z_d2 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 2); };
-        const auto ppoly_quad_track_z_d3 = [&](const T& value) { return callback_quad_track_derivative(kp.p, value, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 3); };
-
-        // --- Special Constraints Pre-Calculation ---
-
-        T tmp_c0 = /* Not supported in C: */
-/* ppoly_quad_track_x_d2 */
-ppoly_quad_track_x_d2(s);
-        T tmp_c1 = /* Not supported in C: */
-/* ppoly_quad_track_y_d2 */
-ppoly_quad_track_y_d2(s);
-        T tmp_c2 = /* Not supported in C: */
-/* ppoly_quad_track_z_d2 */
-ppoly_quad_track_z_d2(s);
-        T tmp_c3 = sqrt(tmp_c0*tmp_c0 + tmp_c1*tmp_c1 + tmp_c2*tmp_c2 + 1e-12);
-        T tmp_c4 = 1.0/tmp_c3;
-
-        // g_val
-        kp.g_val(0,0) = n*tmp_c3 - 1.0;
-
-        // C
-        kp.C(0,0) = /* Not supported in C: */
-/* ppoly_quad_track_x_d3 */
-/* ppoly_quad_track_y_d3 */
-/* ppoly_quad_track_z_d3 */
-n*(tmp_c0*tmp_c4*ppoly_quad_track_x_d3(s) + tmp_c1*tmp_c4*ppoly_quad_track_y_d3(s) + tmp_c2*tmp_c4*ppoly_quad_track_z_d3(s));
-        kp.C(0,1) = tmp_c3;
-        kp.C(0,2) = 0;
-        kp.C(0,3) = 0;
-        kp.C(0,4) = 0;
-        kp.C(0,5) = 0;
-        kp.C(0,6) = 0;
-        kp.C(0,7) = 0;
-        kp.C(0,8) = 0;
-        kp.C(0,9) = 0;
-        kp.C(0,10) = 0;
-        kp.C(0,11) = 0;
-        kp.C(0,12) = 0;
-        kp.C(0,13) = 0;
-        kp.C(0,14) = 0;
-        kp.C(0,15) = 0;
-        kp.C(0,16) = 0;
-        kp.C(0,17) = 0;
-        kp.C(0,18) = 0;
-        kp.C(0,19) = 0;
-
-        // D
-        kp.D(0,0) = 0;
-        kp.D(0,1) = 0;
-        kp.D(0,2) = 0;
-        kp.D(0,3) = 0;
-
-    }
-
-    // --- 3. Compute Cost (Implemented via template for Exact/GN) ---
-    template<typename T, int Mode>
-    static void compute_cost_impl(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        T s = kp.x(0);
-        T n = kp.x(1);
-        T b = kp.x(2);
-        T q1 = kp.x(3);
-        T q2 = kp.x(4);
-        T q3 = kp.x(5);
-        T q4 = kp.x(6);
-        T sDot = kp.x(7);
-        T nDot = kp.x(8);
-        T bDot = kp.x(9);
-        T wr = kp.x(10);
-        T wp = kp.x(11);
-        T wy = kp.x(12);
-        T vx = kp.x(13);
-        T vy = kp.x(14);
-        T vz = kp.x(15);
-        T ohm1 = kp.x(16);
-        T ohm2 = kp.x(17);
-        T ohm3 = kp.x(18);
-        T ohm4 = kp.x(19);
-        T alpha1 = kp.u(0);
-        T alpha2 = kp.u(1);
-        T alpha3 = kp.u(2);
-        T alpha4 = kp.u(3);
-        T xref0 = kp.p(0);
-        T xref1 = kp.p(1);
-        T xref2 = kp.p(2);
-        T xref3 = kp.p(3);
-        T xref4 = kp.p(4);
-        T xref5 = kp.p(5);
-        T xref6 = kp.p(6);
-        T xref7 = kp.p(7);
-        T xref8 = kp.p(8);
-        T xref9 = kp.p(9);
-        T xref10 = kp.p(10);
-        T xref11 = kp.p(11);
-        T xref12 = kp.p(12);
-        T xref13 = kp.p(13);
-        T xref14 = kp.p(14);
-        T xref15 = kp.p(15);
-        T xref16 = kp.p(16);
-        T xref17 = kp.p(17);
-        T xref18 = kp.p(18);
-        T xref19 = kp.p(19);
-        T uref0 = kp.p(20);
-        T uref1 = kp.p(21);
-        T uref2 = kp.p(22);
-        T uref3 = kp.p(23);
-        T wx0 = kp.p(24);
-        T wx1 = kp.p(25);
-        T wx2 = kp.p(26);
-        T wx3 = kp.p(27);
-        T wx4 = kp.p(28);
-        T wx5 = kp.p(29);
-        T wx6 = kp.p(30);
-        T wx7 = kp.p(31);
-        T wx8 = kp.p(32);
-        T wx9 = kp.p(33);
-        T wx10 = kp.p(34);
-        T wx11 = kp.p(35);
-        T wx12 = kp.p(36);
-        T wx13 = kp.p(37);
-        T wx14 = kp.p(38);
-        T wx15 = kp.p(39);
-        T wx16 = kp.p(40);
-        T wx17 = kp.p(41);
-        T wx18 = kp.p(42);
-        T wx19 = kp.p(43);
-        T wu0 = kp.p(44);
-        T wu1 = kp.p(45);
-        T wu2 = kp.p(46);
-        T wu3 = kp.p(47);
-
-        T tmp_j0 = (1.0/2.0)*wx0;
-        T tmp_j1 = (1.0/2.0)*wx1;
-        T tmp_j2 = (1.0/2.0)*wx2;
-        T tmp_j3 = (1.0/2.0)*wx3;
-        T tmp_j4 = (1.0/2.0)*wx4;
-        T tmp_j5 = (1.0/2.0)*wx5;
-        T tmp_j6 = (1.0/2.0)*wx6;
-        T tmp_j7 = (1.0/2.0)*wx7;
-        T tmp_j8 = (1.0/2.0)*wx8;
-        T tmp_j9 = (1.0/2.0)*wx9;
-        T tmp_j10 = (1.0/2.0)*wx10;
-        T tmp_j11 = (1.0/2.0)*wx11;
-        T tmp_j12 = (1.0/2.0)*wx12;
-        T tmp_j13 = (1.0/2.0)*wx13;
-        T tmp_j14 = (1.0/2.0)*wx14;
-        T tmp_j15 = (1.0/2.0)*wx15;
-        T tmp_j16 = (1.0/2.0)*wx16;
-        T tmp_j17 = (1.0/2.0)*wx17;
-        T tmp_j18 = (1.0/2.0)*wx18;
-        T tmp_j19 = (1.0/2.0)*wx19;
-        T tmp_j20 = (1.0/2.0)*wu0;
-        T tmp_j21 = (1.0/2.0)*wu1;
-        T tmp_j22 = (1.0/2.0)*wu2;
-        T tmp_j23 = (1.0/2.0)*wu3;
-
-        // q
-        kp.q(0,0) = tmp_j0*(2*s - 2*xref0);
-        kp.q(1,0) = tmp_j1*(2*n - 2*xref1);
-        kp.q(2,0) = tmp_j2*(2*b - 2*xref2);
-        kp.q(3,0) = tmp_j3*(2*q1 - 2*xref3);
-        kp.q(4,0) = tmp_j4*(2*q2 - 2*xref4);
-        kp.q(5,0) = tmp_j5*(2*q3 - 2*xref5);
-        kp.q(6,0) = tmp_j6*(2*q4 - 2*xref6);
-        kp.q(7,0) = tmp_j7*(2*sDot - 2*xref7);
-        kp.q(8,0) = tmp_j8*(2*nDot - 2*xref8);
-        kp.q(9,0) = tmp_j9*(2*bDot - 2*xref9);
-        kp.q(10,0) = tmp_j10*(2*wr - 2*xref10);
-        kp.q(11,0) = tmp_j11*(2*wp - 2*xref11);
-        kp.q(12,0) = tmp_j12*(2*wy - 2*xref12);
-        kp.q(13,0) = tmp_j13*(2*vx - 2*xref13);
-        kp.q(14,0) = tmp_j14*(2*vy - 2*xref14);
-        kp.q(15,0) = tmp_j15*(2*vz - 2*xref15);
-        kp.q(16,0) = tmp_j16*(2*ohm1 - 2*xref16);
-        kp.q(17,0) = tmp_j17*(2*ohm2 - 2*xref17);
-        kp.q(18,0) = tmp_j18*(2*ohm3 - 2*xref18);
-        kp.q(19,0) = tmp_j19*(2*ohm4 - 2*xref19);
-
-        // r
-        kp.r(0,0) = tmp_j20*(2*alpha1 - 2*uref0);
-        kp.r(1,0) = tmp_j21*(2*alpha2 - 2*uref1);
-        kp.r(2,0) = tmp_j22*(2*alpha3 - 2*uref2);
-        kp.r(3,0) = tmp_j23*(2*alpha4 - 2*uref3);
-
-        // Q (Mode 0=GN, 1=Exact)
-        kp.Q(0,0) = wx0;
-        kp.Q(0,1) = 0;
-        kp.Q(0,2) = 0;
-        kp.Q(0,3) = 0;
-        kp.Q(0,4) = 0;
-        kp.Q(0,5) = 0;
-        kp.Q(0,6) = 0;
-        kp.Q(0,7) = 0;
-        kp.Q(0,8) = 0;
-        kp.Q(0,9) = 0;
-        kp.Q(0,10) = 0;
-        kp.Q(0,11) = 0;
-        kp.Q(0,12) = 0;
-        kp.Q(0,13) = 0;
-        kp.Q(0,14) = 0;
-        kp.Q(0,15) = 0;
-        kp.Q(0,16) = 0;
-        kp.Q(0,17) = 0;
-        kp.Q(0,18) = 0;
-        kp.Q(0,19) = 0;
-        kp.Q(1,0) = 0;
-        kp.Q(1,1) = wx1;
-        kp.Q(1,2) = 0;
-        kp.Q(1,3) = 0;
-        kp.Q(1,4) = 0;
-        kp.Q(1,5) = 0;
-        kp.Q(1,6) = 0;
-        kp.Q(1,7) = 0;
-        kp.Q(1,8) = 0;
-        kp.Q(1,9) = 0;
-        kp.Q(1,10) = 0;
-        kp.Q(1,11) = 0;
-        kp.Q(1,12) = 0;
-        kp.Q(1,13) = 0;
-        kp.Q(1,14) = 0;
-        kp.Q(1,15) = 0;
-        kp.Q(1,16) = 0;
-        kp.Q(1,17) = 0;
-        kp.Q(1,18) = 0;
-        kp.Q(1,19) = 0;
-        kp.Q(2,0) = 0;
-        kp.Q(2,1) = 0;
-        kp.Q(2,2) = wx2;
-        kp.Q(2,3) = 0;
-        kp.Q(2,4) = 0;
-        kp.Q(2,5) = 0;
-        kp.Q(2,6) = 0;
-        kp.Q(2,7) = 0;
-        kp.Q(2,8) = 0;
-        kp.Q(2,9) = 0;
-        kp.Q(2,10) = 0;
-        kp.Q(2,11) = 0;
-        kp.Q(2,12) = 0;
-        kp.Q(2,13) = 0;
-        kp.Q(2,14) = 0;
-        kp.Q(2,15) = 0;
-        kp.Q(2,16) = 0;
-        kp.Q(2,17) = 0;
-        kp.Q(2,18) = 0;
-        kp.Q(2,19) = 0;
-        kp.Q(3,0) = 0;
-        kp.Q(3,1) = 0;
-        kp.Q(3,2) = 0;
-        kp.Q(3,3) = wx3;
-        kp.Q(3,4) = 0;
-        kp.Q(3,5) = 0;
-        kp.Q(3,6) = 0;
-        kp.Q(3,7) = 0;
-        kp.Q(3,8) = 0;
-        kp.Q(3,9) = 0;
-        kp.Q(3,10) = 0;
-        kp.Q(3,11) = 0;
-        kp.Q(3,12) = 0;
-        kp.Q(3,13) = 0;
-        kp.Q(3,14) = 0;
-        kp.Q(3,15) = 0;
-        kp.Q(3,16) = 0;
-        kp.Q(3,17) = 0;
-        kp.Q(3,18) = 0;
-        kp.Q(3,19) = 0;
-        kp.Q(4,0) = 0;
-        kp.Q(4,1) = 0;
-        kp.Q(4,2) = 0;
-        kp.Q(4,3) = 0;
-        kp.Q(4,4) = wx4;
-        kp.Q(4,5) = 0;
-        kp.Q(4,6) = 0;
-        kp.Q(4,7) = 0;
-        kp.Q(4,8) = 0;
-        kp.Q(4,9) = 0;
-        kp.Q(4,10) = 0;
-        kp.Q(4,11) = 0;
-        kp.Q(4,12) = 0;
-        kp.Q(4,13) = 0;
-        kp.Q(4,14) = 0;
-        kp.Q(4,15) = 0;
-        kp.Q(4,16) = 0;
-        kp.Q(4,17) = 0;
-        kp.Q(4,18) = 0;
-        kp.Q(4,19) = 0;
-        kp.Q(5,0) = 0;
-        kp.Q(5,1) = 0;
-        kp.Q(5,2) = 0;
-        kp.Q(5,3) = 0;
-        kp.Q(5,4) = 0;
-        kp.Q(5,5) = wx5;
-        kp.Q(5,6) = 0;
-        kp.Q(5,7) = 0;
-        kp.Q(5,8) = 0;
-        kp.Q(5,9) = 0;
-        kp.Q(5,10) = 0;
-        kp.Q(5,11) = 0;
-        kp.Q(5,12) = 0;
-        kp.Q(5,13) = 0;
-        kp.Q(5,14) = 0;
-        kp.Q(5,15) = 0;
-        kp.Q(5,16) = 0;
-        kp.Q(5,17) = 0;
-        kp.Q(5,18) = 0;
-        kp.Q(5,19) = 0;
-        kp.Q(6,0) = 0;
-        kp.Q(6,1) = 0;
-        kp.Q(6,2) = 0;
-        kp.Q(6,3) = 0;
-        kp.Q(6,4) = 0;
-        kp.Q(6,5) = 0;
-        kp.Q(6,6) = wx6;
-        kp.Q(6,7) = 0;
-        kp.Q(6,8) = 0;
-        kp.Q(6,9) = 0;
-        kp.Q(6,10) = 0;
-        kp.Q(6,11) = 0;
-        kp.Q(6,12) = 0;
-        kp.Q(6,13) = 0;
-        kp.Q(6,14) = 0;
-        kp.Q(6,15) = 0;
-        kp.Q(6,16) = 0;
-        kp.Q(6,17) = 0;
-        kp.Q(6,18) = 0;
-        kp.Q(6,19) = 0;
-        kp.Q(7,0) = 0;
-        kp.Q(7,1) = 0;
-        kp.Q(7,2) = 0;
-        kp.Q(7,3) = 0;
-        kp.Q(7,4) = 0;
-        kp.Q(7,5) = 0;
-        kp.Q(7,6) = 0;
-        kp.Q(7,7) = wx7;
-        kp.Q(7,8) = 0;
-        kp.Q(7,9) = 0;
-        kp.Q(7,10) = 0;
-        kp.Q(7,11) = 0;
-        kp.Q(7,12) = 0;
-        kp.Q(7,13) = 0;
-        kp.Q(7,14) = 0;
-        kp.Q(7,15) = 0;
-        kp.Q(7,16) = 0;
-        kp.Q(7,17) = 0;
-        kp.Q(7,18) = 0;
-        kp.Q(7,19) = 0;
-        kp.Q(8,0) = 0;
-        kp.Q(8,1) = 0;
-        kp.Q(8,2) = 0;
-        kp.Q(8,3) = 0;
-        kp.Q(8,4) = 0;
-        kp.Q(8,5) = 0;
-        kp.Q(8,6) = 0;
-        kp.Q(8,7) = 0;
-        kp.Q(8,8) = wx8;
-        kp.Q(8,9) = 0;
-        kp.Q(8,10) = 0;
-        kp.Q(8,11) = 0;
-        kp.Q(8,12) = 0;
-        kp.Q(8,13) = 0;
-        kp.Q(8,14) = 0;
-        kp.Q(8,15) = 0;
-        kp.Q(8,16) = 0;
-        kp.Q(8,17) = 0;
-        kp.Q(8,18) = 0;
-        kp.Q(8,19) = 0;
-        kp.Q(9,0) = 0;
-        kp.Q(9,1) = 0;
-        kp.Q(9,2) = 0;
-        kp.Q(9,3) = 0;
-        kp.Q(9,4) = 0;
-        kp.Q(9,5) = 0;
-        kp.Q(9,6) = 0;
-        kp.Q(9,7) = 0;
-        kp.Q(9,8) = 0;
-        kp.Q(9,9) = wx9;
-        kp.Q(9,10) = 0;
-        kp.Q(9,11) = 0;
-        kp.Q(9,12) = 0;
-        kp.Q(9,13) = 0;
-        kp.Q(9,14) = 0;
-        kp.Q(9,15) = 0;
-        kp.Q(9,16) = 0;
-        kp.Q(9,17) = 0;
-        kp.Q(9,18) = 0;
-        kp.Q(9,19) = 0;
-        kp.Q(10,0) = 0;
-        kp.Q(10,1) = 0;
-        kp.Q(10,2) = 0;
-        kp.Q(10,3) = 0;
-        kp.Q(10,4) = 0;
-        kp.Q(10,5) = 0;
-        kp.Q(10,6) = 0;
-        kp.Q(10,7) = 0;
-        kp.Q(10,8) = 0;
-        kp.Q(10,9) = 0;
-        kp.Q(10,10) = wx10;
-        kp.Q(10,11) = 0;
-        kp.Q(10,12) = 0;
-        kp.Q(10,13) = 0;
-        kp.Q(10,14) = 0;
-        kp.Q(10,15) = 0;
-        kp.Q(10,16) = 0;
-        kp.Q(10,17) = 0;
-        kp.Q(10,18) = 0;
-        kp.Q(10,19) = 0;
-        kp.Q(11,0) = 0;
-        kp.Q(11,1) = 0;
-        kp.Q(11,2) = 0;
-        kp.Q(11,3) = 0;
-        kp.Q(11,4) = 0;
-        kp.Q(11,5) = 0;
-        kp.Q(11,6) = 0;
-        kp.Q(11,7) = 0;
-        kp.Q(11,8) = 0;
-        kp.Q(11,9) = 0;
-        kp.Q(11,10) = 0;
-        kp.Q(11,11) = wx11;
-        kp.Q(11,12) = 0;
-        kp.Q(11,13) = 0;
-        kp.Q(11,14) = 0;
-        kp.Q(11,15) = 0;
-        kp.Q(11,16) = 0;
-        kp.Q(11,17) = 0;
-        kp.Q(11,18) = 0;
-        kp.Q(11,19) = 0;
-        kp.Q(12,0) = 0;
-        kp.Q(12,1) = 0;
-        kp.Q(12,2) = 0;
-        kp.Q(12,3) = 0;
-        kp.Q(12,4) = 0;
-        kp.Q(12,5) = 0;
-        kp.Q(12,6) = 0;
-        kp.Q(12,7) = 0;
-        kp.Q(12,8) = 0;
-        kp.Q(12,9) = 0;
-        kp.Q(12,10) = 0;
-        kp.Q(12,11) = 0;
-        kp.Q(12,12) = wx12;
-        kp.Q(12,13) = 0;
-        kp.Q(12,14) = 0;
-        kp.Q(12,15) = 0;
-        kp.Q(12,16) = 0;
-        kp.Q(12,17) = 0;
-        kp.Q(12,18) = 0;
-        kp.Q(12,19) = 0;
-        kp.Q(13,0) = 0;
-        kp.Q(13,1) = 0;
-        kp.Q(13,2) = 0;
-        kp.Q(13,3) = 0;
-        kp.Q(13,4) = 0;
-        kp.Q(13,5) = 0;
-        kp.Q(13,6) = 0;
-        kp.Q(13,7) = 0;
-        kp.Q(13,8) = 0;
-        kp.Q(13,9) = 0;
-        kp.Q(13,10) = 0;
-        kp.Q(13,11) = 0;
-        kp.Q(13,12) = 0;
-        kp.Q(13,13) = wx13;
-        kp.Q(13,14) = 0;
-        kp.Q(13,15) = 0;
-        kp.Q(13,16) = 0;
-        kp.Q(13,17) = 0;
-        kp.Q(13,18) = 0;
-        kp.Q(13,19) = 0;
-        kp.Q(14,0) = 0;
-        kp.Q(14,1) = 0;
-        kp.Q(14,2) = 0;
-        kp.Q(14,3) = 0;
-        kp.Q(14,4) = 0;
-        kp.Q(14,5) = 0;
-        kp.Q(14,6) = 0;
-        kp.Q(14,7) = 0;
-        kp.Q(14,8) = 0;
-        kp.Q(14,9) = 0;
-        kp.Q(14,10) = 0;
-        kp.Q(14,11) = 0;
-        kp.Q(14,12) = 0;
-        kp.Q(14,13) = 0;
-        kp.Q(14,14) = wx14;
-        kp.Q(14,15) = 0;
-        kp.Q(14,16) = 0;
-        kp.Q(14,17) = 0;
-        kp.Q(14,18) = 0;
-        kp.Q(14,19) = 0;
-        kp.Q(15,0) = 0;
-        kp.Q(15,1) = 0;
-        kp.Q(15,2) = 0;
-        kp.Q(15,3) = 0;
-        kp.Q(15,4) = 0;
-        kp.Q(15,5) = 0;
-        kp.Q(15,6) = 0;
-        kp.Q(15,7) = 0;
-        kp.Q(15,8) = 0;
-        kp.Q(15,9) = 0;
-        kp.Q(15,10) = 0;
-        kp.Q(15,11) = 0;
-        kp.Q(15,12) = 0;
-        kp.Q(15,13) = 0;
-        kp.Q(15,14) = 0;
-        kp.Q(15,15) = wx15;
-        kp.Q(15,16) = 0;
-        kp.Q(15,17) = 0;
-        kp.Q(15,18) = 0;
-        kp.Q(15,19) = 0;
-        kp.Q(16,0) = 0;
-        kp.Q(16,1) = 0;
-        kp.Q(16,2) = 0;
-        kp.Q(16,3) = 0;
-        kp.Q(16,4) = 0;
-        kp.Q(16,5) = 0;
-        kp.Q(16,6) = 0;
-        kp.Q(16,7) = 0;
-        kp.Q(16,8) = 0;
-        kp.Q(16,9) = 0;
-        kp.Q(16,10) = 0;
-        kp.Q(16,11) = 0;
-        kp.Q(16,12) = 0;
-        kp.Q(16,13) = 0;
-        kp.Q(16,14) = 0;
-        kp.Q(16,15) = 0;
-        kp.Q(16,16) = wx16;
-        kp.Q(16,17) = 0;
-        kp.Q(16,18) = 0;
-        kp.Q(16,19) = 0;
-        kp.Q(17,0) = 0;
-        kp.Q(17,1) = 0;
-        kp.Q(17,2) = 0;
-        kp.Q(17,3) = 0;
-        kp.Q(17,4) = 0;
-        kp.Q(17,5) = 0;
-        kp.Q(17,6) = 0;
-        kp.Q(17,7) = 0;
-        kp.Q(17,8) = 0;
-        kp.Q(17,9) = 0;
-        kp.Q(17,10) = 0;
-        kp.Q(17,11) = 0;
-        kp.Q(17,12) = 0;
-        kp.Q(17,13) = 0;
-        kp.Q(17,14) = 0;
-        kp.Q(17,15) = 0;
-        kp.Q(17,16) = 0;
-        kp.Q(17,17) = wx17;
-        kp.Q(17,18) = 0;
-        kp.Q(17,19) = 0;
-        kp.Q(18,0) = 0;
-        kp.Q(18,1) = 0;
-        kp.Q(18,2) = 0;
-        kp.Q(18,3) = 0;
-        kp.Q(18,4) = 0;
-        kp.Q(18,5) = 0;
-        kp.Q(18,6) = 0;
-        kp.Q(18,7) = 0;
-        kp.Q(18,8) = 0;
-        kp.Q(18,9) = 0;
-        kp.Q(18,10) = 0;
-        kp.Q(18,11) = 0;
-        kp.Q(18,12) = 0;
-        kp.Q(18,13) = 0;
-        kp.Q(18,14) = 0;
-        kp.Q(18,15) = 0;
-        kp.Q(18,16) = 0;
-        kp.Q(18,17) = 0;
-        kp.Q(18,18) = wx18;
-        kp.Q(18,19) = 0;
-        kp.Q(19,0) = 0;
-        kp.Q(19,1) = 0;
-        kp.Q(19,2) = 0;
-        kp.Q(19,3) = 0;
-        kp.Q(19,4) = 0;
-        kp.Q(19,5) = 0;
-        kp.Q(19,6) = 0;
-        kp.Q(19,7) = 0;
-        kp.Q(19,8) = 0;
-        kp.Q(19,9) = 0;
-        kp.Q(19,10) = 0;
-        kp.Q(19,11) = 0;
-        kp.Q(19,12) = 0;
-        kp.Q(19,13) = 0;
-        kp.Q(19,14) = 0;
-        kp.Q(19,15) = 0;
-        kp.Q(19,16) = 0;
-        kp.Q(19,17) = 0;
-        kp.Q(19,18) = 0;
-        kp.Q(19,19) = wx19;
-
-        // R (Mode 0=GN, 1=Exact)
-        kp.R(0,0) = wu0;
-        kp.R(0,1) = 0;
-        kp.R(0,2) = 0;
-        kp.R(0,3) = 0;
-        kp.R(1,0) = 0;
-        kp.R(1,1) = wu1;
-        kp.R(1,2) = 0;
-        kp.R(1,3) = 0;
-        kp.R(2,0) = 0;
-        kp.R(2,1) = 0;
-        kp.R(2,2) = wu2;
-        kp.R(2,3) = 0;
-        kp.R(3,0) = 0;
-        kp.R(3,1) = 0;
-        kp.R(3,2) = 0;
-        kp.R(3,3) = wu3;
-
-        // H (Mode 0=GN, 1=Exact)
-        kp.H(0,0) = 0;
-        kp.H(0,1) = 0;
-        kp.H(0,2) = 0;
-        kp.H(0,3) = 0;
-        kp.H(0,4) = 0;
-        kp.H(0,5) = 0;
-        kp.H(0,6) = 0;
-        kp.H(0,7) = 0;
-        kp.H(0,8) = 0;
-        kp.H(0,9) = 0;
-        kp.H(0,10) = 0;
-        kp.H(0,11) = 0;
-        kp.H(0,12) = 0;
-        kp.H(0,13) = 0;
-        kp.H(0,14) = 0;
-        kp.H(0,15) = 0;
-        kp.H(0,16) = 0;
-        kp.H(0,17) = 0;
-        kp.H(0,18) = 0;
-        kp.H(0,19) = 0;
-        kp.H(1,0) = 0;
-        kp.H(1,1) = 0;
-        kp.H(1,2) = 0;
-        kp.H(1,3) = 0;
-        kp.H(1,4) = 0;
-        kp.H(1,5) = 0;
-        kp.H(1,6) = 0;
-        kp.H(1,7) = 0;
-        kp.H(1,8) = 0;
-        kp.H(1,9) = 0;
-        kp.H(1,10) = 0;
-        kp.H(1,11) = 0;
-        kp.H(1,12) = 0;
-        kp.H(1,13) = 0;
-        kp.H(1,14) = 0;
-        kp.H(1,15) = 0;
-        kp.H(1,16) = 0;
-        kp.H(1,17) = 0;
-        kp.H(1,18) = 0;
-        kp.H(1,19) = 0;
-        kp.H(2,0) = 0;
-        kp.H(2,1) = 0;
-        kp.H(2,2) = 0;
-        kp.H(2,3) = 0;
-        kp.H(2,4) = 0;
-        kp.H(2,5) = 0;
-        kp.H(2,6) = 0;
-        kp.H(2,7) = 0;
-        kp.H(2,8) = 0;
-        kp.H(2,9) = 0;
-        kp.H(2,10) = 0;
-        kp.H(2,11) = 0;
-        kp.H(2,12) = 0;
-        kp.H(2,13) = 0;
-        kp.H(2,14) = 0;
-        kp.H(2,15) = 0;
-        kp.H(2,16) = 0;
-        kp.H(2,17) = 0;
-        kp.H(2,18) = 0;
-        kp.H(2,19) = 0;
-        kp.H(3,0) = 0;
-        kp.H(3,1) = 0;
-        kp.H(3,2) = 0;
-        kp.H(3,3) = 0;
-        kp.H(3,4) = 0;
-        kp.H(3,5) = 0;
-        kp.H(3,6) = 0;
-        kp.H(3,7) = 0;
-        kp.H(3,8) = 0;
-        kp.H(3,9) = 0;
-        kp.H(3,10) = 0;
-        kp.H(3,11) = 0;
-        kp.H(3,12) = 0;
-        kp.H(3,13) = 0;
-        kp.H(3,14) = 0;
-        kp.H(3,15) = 0;
-        kp.H(3,16) = 0;
-        kp.H(3,17) = 0;
-        kp.H(3,18) = 0;
-        kp.H(3,19) = 0;
-
-        kp.cost = tmp_j0*pow(s - xref0, 2) + tmp_j1*pow(n - xref1, 2) + tmp_j10*pow(wr - xref10, 2) + tmp_j11*pow(wp - xref11, 2) + tmp_j12*pow(wy - xref12, 2) + tmp_j13*pow(vx - xref13, 2) + tmp_j14*pow(vy - xref14, 2) + tmp_j15*pow(vz - xref15, 2) + tmp_j16*pow(ohm1 - xref16, 2) + tmp_j17*pow(ohm2 - xref17, 2) + tmp_j18*pow(ohm3 - xref18, 2) + tmp_j19*pow(ohm4 - xref19, 2) + tmp_j2*pow(b - xref2, 2) + tmp_j20*pow(alpha1 - uref0, 2) + tmp_j21*pow(alpha2 - uref1, 2) + tmp_j22*pow(alpha3 - uref2, 2) + tmp_j23*pow(alpha4 - uref3, 2) + tmp_j3*pow(q1 - xref3, 2) + tmp_j4*pow(q2 - xref4, 2) + tmp_j5*pow(q3 - xref5, 2) + tmp_j6*pow(q4 - xref6, 2) + tmp_j7*pow(sDot - xref7, 2) + tmp_j8*pow(nDot - xref8, 2) + tmp_j9*pow(bDot - xref9, 2);
-    }
-
-template<typename T>
-    static void compute_cost_gn(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 0>(kp);
+    static void eval_dynamics_linearization(
+        const StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        eval_dynamics_impl<T, false>(iter, nullptr, prob, type, dt, lin);
     }
 
     template<typename T>
-    static void compute_cost_exact(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 1>(kp);
+    static void eval_dynamics_combined(
+        StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob,
+        IntegratorType type,
+        double dt,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        eval_dynamics_impl<T, true>(iter, &iter, prob, type, dt, lin);
     }
 
-    template<typename T>
-    static void compute_cost(KnotPoint<T,NX,NU,NC,NP>& kp) {
-        compute_cost_impl<T, 1>(kp);
+    // --- 3. Cost & Constraint Linearization (q, r, Q, R, H, C, D) ---
+    template<typename T, int Mode = 1>
+    static void eval_stage_linearization(
+        const StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        const T s = iter.x(0);
+        const T n = iter.x(1);
+        const T tmp_c0 = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 2);
+        const T tmp_c1 = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 2);
+        const T tmp_c2 = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 2);
+        const T tmp_c3 = sqrt(tmp_c0*tmp_c0 + tmp_c1*tmp_c1 + tmp_c2*tmp_c2 + 1e-12);
+        const T tmp_c4 = 1.0/tmp_c3;
+        const T d3x = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_X_BREAKS, P_CALLBACK_TRACK_X_COEFFS, 3);
+        const T d3y = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_Y_BREAKS, P_CALLBACK_TRACK_Y_COEFFS, 3);
+        const T d3z = callback_quad_track_derivative(prob.p, s, P_CALLBACK_TRACK_Z_BREAKS, P_CALLBACK_TRACK_Z_COEFFS, 3);
+
+        lin.C.setZero();
+        lin.C(0,0) = n*(tmp_c0*tmp_c4*d3x + tmp_c1*tmp_c4*d3y + tmp_c2*tmp_c4*d3z);
+        lin.C(0,1) = tmp_c3;
+        lin.D.setZero();
+
+        lin.Q.setZero();
+        for (int i = 0; i < NX; ++i) {
+            const T wx = prob.p(24 + i);
+            lin.q(i) = wx * (iter.x(i) - prob.p(i));
+            lin.Q(i, i) = wx;
+        }
+        lin.R.setZero();
+        for (int j = 0; j < NU; ++j) {
+            const T wu = prob.p(44 + j);
+            lin.r(j) = wu * (iter.u(j) - prob.p(20 + j));
+            lin.R(j, j) = wu;
+        }
+        lin.H.setZero();
     }
 
-
-    // --- 4. Compute All (Convenience) ---
-    template<typename T>
-    static void compute(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        compute_dynamics(kp, type, dt);
-        compute_constraints(kp);
-        compute_cost(kp); // Default GN
-    }
-
-    template<typename T>
-    static void compute_exact(KnotPoint<T,NX,NU,NC,NP>& kp, IntegratorType type, double dt) {
-        compute_dynamics(kp, type, dt);
-        compute_constraints(kp);
-        compute_cost_exact(kp); // Exact Hessian
+    template<typename T, int Mode = 1>
+    static void eval_terminal_linearization(
+        const StageIterate<T,NX,NU,NC>& iter,
+        const StageProblemData<T,NC,NP>& prob,
+        StageLinearization<T,NX,NU,NC>& lin)
+    {
+        eval_stage_linearization<T, Mode>(iter, prob, lin);
+        lin.D.setZero();
+        lin.r.setZero();
+        lin.R.setZero();
+        lin.H.setZero();
     }
 
     // --- 5. Sparse Kernels (Generated) ---
