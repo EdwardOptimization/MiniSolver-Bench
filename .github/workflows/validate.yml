@@ -12,8 +12,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m py_compile run.py cases.py backends/minisolver/run.py backends/acados/run.py backends/acados/run_all.py backends/ipopt/run.py plots/plot_results.py
-      - run: python run.py --help
-      - run: python backends/minisolver/run.py --help
-      - run: python backends/acados/run.py --help
-      - run: python backends/ipopt/run.py --help || true
+      - name: Byte-compile benchmark harness scripts
+        run: |
+          python -m py_compile \
+            run.py \
+            cases.py \
+            candidate_specs.py \
+            targets/minisolver/run.py \
+            targets/minisolver/run_all.py \
+            targets/minisolver/run_case_candidate.py \
+            targets/minisolver/run_case_candidates.py \
+            backends/acados/run.py \
+            backends/acados/run_all.py \
+            backends/acados/run_candidate.py \
+            backends/acados/run_candidates.py \
+            backends/casadi/run.py \
+            backends/casadi/run_all.py \
+            backends/casadi/run_candidate.py \
+            backends/casadi/run_candidates.py \
+            backends/altro/run_candidate.py \
+            backends/altro/run_candidates.py \
+            backends/clarabel/run_candidate.py \
+            backends/clarabel/run_candidates.py \
+            scripts/summarize_results.py \
+            scripts/write_report.py \
+            scripts/write_asset_benchmark_report.py \
+            scripts/run_dimension_crossover.py \
+            plots/plot_results.py
+      - name: Smoke-check CLI entrypoints
+        run: |
+          python run.py --help
+          python targets/minisolver/run.py --help
+          python targets/minisolver/run_all.py --help
+          python targets/minisolver/run_case_candidate.py --help
+          python targets/minisolver/run_case_candidates.py --help
+          python backends/acados/run.py --help
+          python backends/acados/run_all.py --help
+          python scripts/run_dimension_crossover.py --help

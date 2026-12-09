@@ -8,8 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import numpy as np
-
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -77,6 +75,8 @@ def ensure_official_assets(case_name: str, acados_repo: Path, refresh: bool) -> 
 
 
 def load_race_data(acados_repo: Path) -> dict:
+    import numpy as np
+
     track_path = acados_repo / "examples" / "acados_python" / "race_cars" / "tracks" / "LMS_Track.txt"
     track = np.loadtxt(track_path)
     return {
@@ -90,6 +90,8 @@ def load_race_data(acados_repo: Path) -> dict:
 
 
 def load_quad_data() -> dict:
+    import numpy as np
+
     g0 = 9.80665
     mq = 31e-3
     ct = 3.25e-4

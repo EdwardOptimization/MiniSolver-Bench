@@ -27,9 +27,10 @@ import sys
 import time
 from datetime import date
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import numpy as np
-import scipy.linalg
+if TYPE_CHECKING:
+    import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MINISOLVER_DIR = ROOT / "third_party" / "MiniSolver"
@@ -45,7 +46,7 @@ HORIZON = 40
 STEPS = 25
 PERTURB_SCALE = 1e-2
 SEED = 50
-U_INIT = np.array([-1.0, 1.0, 1.0], dtype=float)
+U_INIT = (-1.0, 1.0, 1.0)
 
 
 def configure_acados_env(acados_repo: Path) -> dict[str, str]:
@@ -72,6 +73,8 @@ def configure_acados_env(acados_repo: Path) -> dict[str, str]:
 
 
 def chain_rhs(x: np.ndarray, u: np.ndarray, dist: np.ndarray, m_inter: int) -> np.ndarray:
+    import numpy as np
+
     nx = 6 * m_inter + 3
     pos_dim = 3 * (m_inter + 1)
     f = np.zeros(nx, dtype=float)
@@ -110,6 +113,8 @@ def rk4_step(x: np.ndarray, u: np.ndarray, dist: np.ndarray, dt: float, m_inter:
 
 
 def sample_ellipsoid_table(steps: int, dim: int, scale: float, seed: int) -> np.ndarray:
+    import numpy as np
+
     rng = np.random.default_rng(seed + dim * 101)
     out = np.zeros((steps, dim), dtype=float)
     for s in range(steps):
@@ -121,6 +126,8 @@ def sample_ellipsoid_table(steps: int, dim: int, scale: float, seed: int) -> np.
 
 
 def prepare_case_data(acados_repo: Path, n_mass: int) -> dict:
+    import numpy as np
+
     example_root = acados_repo / "examples" / "acados_python" / "chain_mass"
     if str(example_root) not in sys.path:
         sys.path.insert(0, str(example_root))
@@ -138,9 +145,10 @@ def prepare_case_data(acados_repo: Path, n_mass: int) -> dict:
     xrest = compute_steady_state(n_mass, MASS, SPRING, REST_LENGTH, x_pos_first, x_end_ref).flatten()
 
     x0 = xrest.copy()
+    u_init_arr = np.array(U_INIT, dtype=float)
     zero_dist = np.zeros(3 * m_inter, dtype=float)
     for _ in range(5):
-        x0 = rk4_step(x0, U_INIT, zero_dist, TS, m_inter)
+        x0 = rk4_step(x0, u_init_arr, zero_dist, TS, m_inter)
 
     disturbances = sample_ellipsoid_table(STEPS, 3 * m_inter, PERTURB_SCALE, SEED)
     return {
@@ -734,6 +742,8 @@ def run_acados_variants_for_nmass(
     warmup_episodes: int,
     episodes: int,
 ) -> list[dict]:
+    import numpy as np
+    import scipy.linalg
     from acados_template import AcadosOcp, AcadosOcpSolver
 
     example_root = acados_repo / "examples" / "acados_python" / "chain_mass"
