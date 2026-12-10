@@ -15,6 +15,8 @@ struct DoubleIntegrator3DRegressionModel {
     static const int NX=6;
     static const int NU=3;
     static const int NC=6;
+    static const int NC_BOX=6;
+    static const int NC_GEN=0;
     static const int NP=6;
 
     static constexpr std::uint64_t model_fingerprint = 0xdeee1a3a53988cc5ull;
@@ -25,6 +27,14 @@ struct DoubleIntegrator3DRegressionModel {
     static constexpr std::array<bool, NC> constraint_has_l2 = {false, false, false, false, false, false};
     static constexpr bool any_l1_constraints = false;
     static constexpr bool any_l2_constraints = false;
+    static constexpr std::array<ConstraintRowMeta, NC> constraint_row_meta = {{
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 0, 1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 0, -1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 1, 1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 1, -1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 2, 1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 2, -1.0}
+    }};
 
 
     // --- Name Arrays ---
@@ -253,7 +263,7 @@ struct DoubleIntegrator3DRegressionModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_out_iter;
         (void)ms_iter;
@@ -391,7 +401,7 @@ struct DoubleIntegrator3DRegressionModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         eval_dynamics_impl<T, false>(ms_iter, nullptr, ms_prob, type, dt, ms_lin);
     }
@@ -402,7 +412,7 @@ struct DoubleIntegrator3DRegressionModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         eval_dynamics_impl<T, true>(ms_iter, &ms_iter, ms_prob, type, dt, ms_lin);
     }
@@ -412,7 +422,7 @@ struct DoubleIntegrator3DRegressionModel {
     static void eval_stage_linearization(
         const StageIterate<T, NX, NU, NC>& ms_iter,
         const StageProblemData<T, NC, NP>& ms_prob,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_iter;
         (void)ms_prob;
@@ -432,10 +442,6 @@ struct DoubleIntegrator3DRegressionModel {
         T vy_ref = ms_prob.p(4);
         T vz_ref = ms_prob.p(5);
 
-        // Clear generated output packets; nonzero entries are assigned below.
-        ms_lin.C.setZero();
-        ms_lin.D.setZero();
-
         // q
         ms_lin.q(0,0) = 30.0*x - 30.0*x_ref;
         ms_lin.q(1,0) = 30.0*y - 30.0*y_ref;
@@ -448,16 +454,6 @@ struct DoubleIntegrator3DRegressionModel {
         ms_lin.r(0,0) = 0.10000000000000001*ax;
         ms_lin.r(1,0) = 0.10000000000000001*ay;
         ms_lin.r(2,0) = 0.10000000000000001*az;
-
-        // C
-
-        // D
-        ms_lin.D(0,0) = 1;
-        ms_lin.D(1,0) = -1;
-        ms_lin.D(2,1) = 1;
-        ms_lin.D(3,1) = -1;
-        ms_lin.D(4,2) = 1;
-        ms_lin.D(5,2) = -1;
 
         // Clear Hessian packets; nonzero entries are assigned below.
         ms_lin.Q.setZero();
@@ -484,7 +480,7 @@ struct DoubleIntegrator3DRegressionModel {
     static void eval_terminal_linearization(
         const StageIterate<T, NX, NU, NC>& ms_iter,
         const StageProblemData<T, NC, NP>& ms_prob,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_iter;
         (void)ms_prob;
@@ -507,8 +503,6 @@ struct DoubleIntegrator3DRegressionModel {
 
         // Clear generated output packets; nonzero entries are assigned below.
         ms_lin.r.setZero();
-        ms_lin.C.setZero();
-        ms_lin.D.setZero();
 
         // q
         ms_lin.q(0,0) = 30.0*x - 30.0*x_ref;
@@ -519,10 +513,6 @@ struct DoubleIntegrator3DRegressionModel {
         ms_lin.q(5,0) = 5.0*vz - 5.0*vz_ref;
 
         // r
-
-        // C
-
-        // D
 
         // Clear Hessian packets; nonzero entries are assigned below.
         ms_lin.Q.setZero();
@@ -550,7 +540,7 @@ struct DoubleIntegrator3DRegressionModel {
     static void compute_fused_riccati_step(
         const MSMat<T, NX, NX>& Vxx,
         const MSVec<T, NX>& Vx,
-        const StageLinearization<T, NX, NU, NC>& ms_lin,
+        const StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin,
         StageRiccatiWorkspace<T, NX, NU, NC>& ms_ric)
     {
         (void)Vxx;

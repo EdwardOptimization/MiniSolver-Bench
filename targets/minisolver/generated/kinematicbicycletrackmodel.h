@@ -15,6 +15,8 @@ struct KinematicBicycleTrackModel {
     static const int NX=5;
     static const int NU=2;
     static const int NC=10;
+    static const int NC_BOX=8;
+    static const int NC_GEN=2;
     static const int NP=10;
 
     static constexpr std::uint64_t model_fingerprint = 0xb1edb92e9b91eb18ull;
@@ -25,6 +27,18 @@ struct KinematicBicycleTrackModel {
     static constexpr std::array<bool, NC> constraint_has_l2 = {false, false, false, false, false, false, false, false, false, false};
     static constexpr bool any_l1_constraints = false;
     static constexpr bool any_l2_constraints = false;
+    static constexpr std::array<ConstraintRowMeta, NC> constraint_row_meta = {{
+        ConstraintRowMeta{ConstraintRowKind::GENERAL, 0, 0.0},
+        ConstraintRowMeta{ConstraintRowKind::GENERAL, 1, 0.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_STATE, 3, 1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_STATE, 3, -1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_STATE, 4, 1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_STATE, 4, -1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 0, 1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 0, -1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 1, 1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 1, -1.0}
+    }};
 
 
     // --- Name Arrays ---
@@ -280,7 +294,7 @@ struct KinematicBicycleTrackModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_out_iter;
         (void)ms_iter;
@@ -500,7 +514,7 @@ struct KinematicBicycleTrackModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         eval_dynamics_impl<T, false>(ms_iter, nullptr, ms_prob, type, dt, ms_lin);
     }
@@ -511,7 +525,7 @@ struct KinematicBicycleTrackModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         eval_dynamics_impl<T, true>(ms_iter, &ms_iter, ms_prob, type, dt, ms_lin);
     }
@@ -521,7 +535,7 @@ struct KinematicBicycleTrackModel {
     static void eval_stage_linearization(
         const StageIterate<T, NX, NU, NC>& ms_iter,
         const StageProblemData<T, NC, NP>& ms_prob,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_iter;
         (void)ms_prob;
@@ -569,16 +583,8 @@ struct KinematicBicycleTrackModel {
         ms_lin.C(0,1) = n_y;
         ms_lin.C(1,0) = -n_x;
         ms_lin.C(1,1) = -n_y;
-        ms_lin.C(2,3) = 1;
-        ms_lin.C(3,3) = -1;
-        ms_lin.C(4,4) = 1;
-        ms_lin.C(5,4) = -1;
 
         // D
-        ms_lin.D(6,0) = 1;
-        ms_lin.D(7,0) = -1;
-        ms_lin.D(8,1) = 1;
-        ms_lin.D(9,1) = -1;
 
         // Clear Hessian packets; nonzero entries are assigned below.
         ms_lin.Q.setZero();
@@ -603,7 +609,7 @@ struct KinematicBicycleTrackModel {
     static void eval_terminal_linearization(
         const StageIterate<T, NX, NU, NC>& ms_iter,
         const StageProblemData<T, NC, NP>& ms_prob,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_iter;
         (void)ms_prob;
@@ -652,10 +658,6 @@ struct KinematicBicycleTrackModel {
         ms_lin.C(0,1) = n_y;
         ms_lin.C(1,0) = -n_x;
         ms_lin.C(1,1) = -n_y;
-        ms_lin.C(2,3) = 1;
-        ms_lin.C(3,3) = -1;
-        ms_lin.C(4,4) = 1;
-        ms_lin.C(5,4) = -1;
 
         // D
 
@@ -684,7 +686,7 @@ struct KinematicBicycleTrackModel {
     static void compute_fused_riccati_step(
         const MSMat<T, NX, NX>& Vxx,
         const MSVec<T, NX>& Vx,
-        const StageLinearization<T, NX, NU, NC>& ms_lin,
+        const StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin,
         StageRiccatiWorkspace<T, NX, NU, NC>& ms_ric)
     {
         (void)Vxx;

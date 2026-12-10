@@ -15,6 +15,8 @@ struct PendulumModel {
     static const int NX=4;
     static const int NU=1;
     static const int NC=2;
+    static const int NC_BOX=2;
+    static const int NC_GEN=0;
     static const int NP=0;
 
     static constexpr std::uint64_t model_fingerprint = 0x5e545d394511769bull;
@@ -25,6 +27,10 @@ struct PendulumModel {
     static constexpr std::array<bool, NC> constraint_has_l2 = {false, false};
     static constexpr bool any_l1_constraints = false;
     static constexpr bool any_l2_constraints = false;
+    static constexpr std::array<ConstraintRowMeta, NC> constraint_row_meta = {{
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 0, 1.0},
+        ConstraintRowMeta{ConstraintRowKind::BOX_CONTROL, 0, -1.0}
+    }};
 
 
     // --- Name Arrays ---
@@ -237,7 +243,7 @@ struct PendulumModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_out_iter;
         (void)ms_iter;
@@ -605,7 +611,7 @@ struct PendulumModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         eval_dynamics_impl<T, false>(ms_iter, nullptr, ms_prob, type, dt, ms_lin);
     }
@@ -616,7 +622,7 @@ struct PendulumModel {
         const StageProblemData<T, NC, NP>& ms_prob,
         IntegratorType type,
         double dt,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         eval_dynamics_impl<T, true>(ms_iter, &ms_iter, ms_prob, type, dt, ms_lin);
     }
@@ -626,7 +632,7 @@ struct PendulumModel {
     static void eval_stage_linearization(
         const StageIterate<T, NX, NU, NC>& ms_iter,
         const StageProblemData<T, NC, NP>& ms_prob,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_iter;
         (void)ms_prob;
@@ -636,9 +642,6 @@ struct PendulumModel {
         T omega = ms_iter.x(3);
         T force = ms_iter.u(0);
 
-        // Clear generated output packets; nonzero entries are assigned below.
-        ms_lin.C.setZero();
-
         // q
         ms_lin.q(0,0) = 4000.0*x;
         ms_lin.q(1,0) = 4000.0*theta;
@@ -647,12 +650,6 @@ struct PendulumModel {
 
         // r
         ms_lin.r(0,0) = 0.040000000000000001*force;
-
-        // C
-
-        // D
-        ms_lin.D(0,0) = 1;
-        ms_lin.D(1,0) = -1;
 
         // Clear Hessian packets; nonzero entries are assigned below.
         ms_lin.Q.setZero();
@@ -675,7 +672,7 @@ struct PendulumModel {
     static void eval_terminal_linearization(
         const StageIterate<T, NX, NU, NC>& ms_iter,
         const StageProblemData<T, NC, NP>& ms_prob,
-        StageLinearization<T, NX, NU, NC>& ms_lin)
+        StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin)
     {
         (void)ms_iter;
         (void)ms_prob;
@@ -690,8 +687,6 @@ struct PendulumModel {
 
         // Clear generated output packets; nonzero entries are assigned below.
         ms_lin.r.setZero();
-        ms_lin.C.setZero();
-        ms_lin.D.setZero();
 
         // q
         ms_lin.q(0,0) = 4000.0*x;
@@ -700,10 +695,6 @@ struct PendulumModel {
         ms_lin.q(3,0) = 0.040000000000000001*omega;
 
         // r
-
-        // C
-
-        // D
 
         // Clear Hessian packets; nonzero entries are assigned below.
         ms_lin.Q.setZero();
@@ -729,7 +720,7 @@ struct PendulumModel {
     static void compute_fused_riccati_step(
         const MSMat<T, NX, NX>& Vxx,
         const MSVec<T, NX>& Vx,
-        const StageLinearization<T, NX, NU, NC>& ms_lin,
+        const StageLinearization<T, NX, NU, NC, NC_GEN>& ms_lin,
         StageRiccatiWorkspace<T, NX, NU, NC>& ms_ric)
     {
         (void)Vxx;
